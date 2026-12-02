@@ -1,13 +1,43 @@
+import logging
+import json
+from functools import lru_cache
+from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from app.simulation.clock import simulation_clock
 from app.simulation.world import simulation_world
 from app.simulation.async_runner import SimulationRunner
 from app.simulation.airport.loader import AirportLoader
-from fastapi import WebSocket
+from app.navigation.loader import load_mumbai_fir_airways
+from app.aircraft.aircraft_type import AIRCRAFT_PERFORMANCE
+from fastapi import WebSocket, WebSocketDisconnect
 import asyncio
 router = APIRouter()
 simulation_runner = SimulationRunner()
+logger = logging.getLogger(__name__)
+MUMBAI_FIR_AIRWAY_MAP_CONFIG = (
+    Path(__file__).resolve().parents[1] / "config" / "mumbai_fir_airway_map.json"
+)
+
+
+def _airway_map_dataset():
+    """Load current map geometry independently from graph and traffic state."""
+    return load_mumbai_fir_airways()
+
+
+@lru_cache(maxsize=1)
+def _airway_map_config():
+    """Return the explicit display allowlist, independent of navigation/traffic."""
+    with MUMBAI_FIR_AIRWAY_MAP_CONFIG.open(encoding="utf-8") as file:
+        payload = json.load(file)
+    airways = payload.get("render_airways") if isinstance(payload, dict) else None
+    if not isinstance(airways, list) or any(
+        not isinstance(airway, str) or not airway.strip() for airway in airways
+    ):
+        raise ValueError("Mumbai FIR airway map config must define a render_airways list")
+    if len(set(airways)) != len(airways):
+        raise ValueError("Mumbai FIR airway map config contains duplicate airway IDs")
+    return list(airways)
 
 
 async def _world_state():
@@ -45,6 +75,119 @@ def _holding_pattern_payload():
         })
     return {"patterns": patterns}
 
+
+def _mumbai_fir_airway_payload():
+    """Build map features from each source-ordered airway waypoint sequence."""
+    try:
+        dataset = _airway_map_dataset()
+    except (OSError, ValueError) as error:
+        logger.error("Mumbai FIR airway map data unavailable: %s", error)
+        dataset = {"airways": []}
+    try:
+        requested_airways = _airway_map_config()
+    except (OSError, ValueError) as error:
+        logger.error("Mumbai FIR airway map selection unavailable: %s", error)
+        requested_airways = []
+    requested_set = set(requested_airways)
+    records = {
+        airway.get("airway"): airway
+        for airway in dataset.get("airways", [])
+        if isinstance(airway, dict) and airway.get("airway") in requested_set
+    }
+
+    connection_features = []
+    waypoint_features = {}
+    fix_locations = {}
+    rendered_airways = []
+    unrendered_airways = []
+    waypoint_record_count = 0
+    for airway_id in requested_airways:
+        airway = records.get(airway_id)
+        if (airway is None
+                or airway.get("waypoint_sequence_ordered") is not True
+                or airway.get("sequence_status") != "ordered_in_source"):
+            unrendered_airways.append(airway_id)
+            continue
+
+        points = airway.get("waypoints", [])
+        if len(points) < 2:
+            unrendered_airways.append(airway_id)
+            continue
+
+        # Use the validated source waypoint list directly. Each feature is one
+        # complete route, so graph node collisions cannot reorder or truncate it.
+        coordinates = [[point["lon"], point["lat"]] for point in points]
+        waypoint_names = [point["name"] for point in points]
+        connection_features.append({
+            "type": "Feature",
+            "properties": {
+                "airway": airway_id,
+                "airway_ids": [airway_id],
+                "airway_label": airway_id,
+                "waypoint_names": waypoint_names,
+                "sequence_status": airway["sequence_status"],
+                "source_note": airway.get("source_note", ""),
+            },
+            "geometry": {"type": "LineString", "coordinates": coordinates},
+        })
+        rendered_airways.append(airway_id)
+        waypoint_record_count += len(points)
+
+        for point in points:
+            name = point["name"]
+            lon, lat = point["lon"], point["lat"]
+            location_key = (name, lon, lat)
+            item = waypoint_features.setdefault(location_key, {
+                "type": "Feature",
+                "properties": {"name": name, "airway_ids": []},
+                "geometry": {"type": "Point", "coordinates": [lon, lat]},
+            })
+            item["properties"]["airway_ids"].append(airway_id)
+            fix_locations.setdefault(name, {}).setdefault((lon, lat), set()).add(airway_id)
+
+    for feature in waypoint_features.values():
+        feature["properties"]["airway_ids"] = sorted(set(feature["properties"]["airway_ids"]))
+
+    conflict_features = []
+    for waypoint_name, locations in fix_locations.items():
+        if len(locations) < 2:
+            continue
+        existing_lon, existing_lat = next(iter(locations))
+        for (lon, lat), airway_ids in locations.items():
+            if (lon, lat) == (existing_lon, existing_lat):
+                continue
+            conflict_features.append({
+                "type": "Feature",
+                "properties": {
+                    "airway": ", ".join(sorted(airway_ids)),
+                    "waypoint": waypoint_name,
+                    "existing_lat": existing_lat,
+                    "existing_lon": existing_lon,
+                    "incoming_lat": lat,
+                    "incoming_lon": lon,
+                    "status": "Source records disagree on this fix coordinate; source geometry is shown unchanged",
+                },
+                "geometry": {"type": "Point", "coordinates": [lon, lat]},
+            })
+
+    return {
+        "connections": {"type": "FeatureCollection", "features": connection_features},
+        "waypoints": {"type": "FeatureCollection", "features": list(waypoint_features.values())},
+        "conflicts": {"type": "FeatureCollection", "features": conflict_features},
+        "requested_airways": requested_airways,
+        "rendered_airways": rendered_airways,
+        "unrendered_airways": unrendered_airways,
+        "summary": {
+            "requested_airways": len(requested_airways),
+            "rendered_airways": len(rendered_airways),
+            "unrendered_airways": unrendered_airways,
+            "connection_features": len(connection_features),
+            "waypoint_records": waypoint_record_count,
+            "waypoint_features": len(waypoint_features),
+            "coordinate_conflicts": len(conflict_features),
+        },
+    }
+
 airport_loader = AirportLoader("VABB")
 
 
@@ -61,6 +204,12 @@ class TestSessionRequest(BaseModel):
 class TestRemoveRequest(BaseModel):
     session_id: str
     callsign: str
+
+
+class TestDepartureRequest(BaseModel):
+    session_id: str
+    aircraft_type: str
+    route_id: str
 
 
 @router.post("/test-session")
@@ -112,6 +261,49 @@ async def remove_test_aircraft(request: TestRemoveRequest):
         )
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error))
+
+
+@router.get("/test-session/departures")
+async def test_departure_options():
+    def options():
+        if simulation_world.session_mode != "TEST":
+            raise ValueError("Test session is not active")
+        engine = simulation_world.engine
+        return {
+            **simulation_world.get_session_state(),
+            "aircraft_types": sorted(AIRCRAFT_PERFORMANCE),
+            "routes": [{"route_id": route["route_id"], "name": route.get("name", route["route_id"])}
+                       for route in engine.departure_routes.values()
+                       if route.get("waypoints") and str(route.get("runway", engine.runway.ident)).upper()
+                       == str(engine.runway.ident).upper()],
+        }
+    try:
+        return await simulation_runner.run(options)
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+
+
+@router.post("/test-session/departures")
+async def add_test_departure(request: TestDepartureRequest):
+    try:
+        entry = await simulation_runner.run(
+            simulation_world.add_test_departure, request.session_id,
+            request.aircraft_type, request.route_id,
+        )
+        return {"callsign": entry["callsign"], "queue_position": len(simulation_world.engine.departure_queue.entries())}
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+
+
+@router.delete("/test-session/departures")
+async def remove_test_departure(request: TestRemoveRequest):
+    try:
+        removed = await simulation_runner.run(
+            simulation_world.remove_test_departure, request.session_id, request.callsign,
+        )
+        return {"removed": removed}
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error))
 @router.get("/status")
 async def simulation_status():
     return simulation_clock.get_state()
@@ -123,6 +315,11 @@ async def simulation_state():
 @router.get("/holding-patterns")
 async def holding_pattern_visualization():
     return await simulation_runner.run(_holding_pattern_payload)
+
+
+@router.get("/mumbai-fir-airways")
+async def mumbai_fir_airway_visualization():
+    return await simulation_runner.run(_mumbai_fir_airway_payload)
 
 @router.get("/airport")
 async def simulation_airport():
@@ -184,51 +381,55 @@ async def simulation_airport():
 
 @router.post("/start")
 async def start_simulation():
-    simulation_clock.start()
+    await simulation_runner.run(simulation_clock.start)
     return await _world_state()
 
 @router.post("/pause")
 async def pause_simulation():
-    simulation_clock.pause()
+    await simulation_runner.run(simulation_clock.pause)
     return await _world_state()
 
 @router.post("/resume")
 async def resume_simulation():
-    simulation_clock.resume()
+    await simulation_runner.run(simulation_clock.resume)
     return await _world_state()
 
 @router.post("/speed/{speed}")
 async def set_simulation_speed(speed: float):
     try:
-        simulation_clock.set_speed(speed)
+        await simulation_runner.run(simulation_clock.set_speed, speed)
         return await _world_state()
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+def _advance_and_snapshot():
+    simulation_clock.advance(simulation_world.update)
+    return json.dumps(simulation_world.get_state(), separators=(",", ":"))
+
+
+async def publish_world():
+    global latest_snapshot
+    while True:
+        try:
+            latest_snapshot = await simulation_runner.run(_advance_and_snapshot)
+        except Exception:
+            logger.exception("Simulation snapshot update failed")
+        await asyncio.sleep(0.11)
+
+
+latest_snapshot = None
+
+
 @router.websocket("/ws")
-async def simulation_ws(
-    websocket: WebSocket
-):
-
+async def simulation_ws(websocket: WebSocket):
     await websocket.accept()
-
+    previous = None
     try:
-
         while True:
-
-            state = await simulation_runner.update_and_snapshot(
-                simulation_world.update, simulation_world.get_state, 1
-            )
-            await websocket.send_json(state)
-
-            await asyncio.sleep(0.1)
-
-    except Exception as e:
-
-        import traceback
-
-        traceback.print_exc()
-
-        print("WS ERROR:", e)
-
-        await websocket.close()
+            snapshot = latest_snapshot
+            if snapshot is not None and snapshot is not previous:
+                await websocket.send_text(snapshot)
+                previous = snapshot
+            await asyncio.sleep(0.11)
+    except WebSocketDisconnect:
+        return

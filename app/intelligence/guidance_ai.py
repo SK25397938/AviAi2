@@ -6,7 +6,7 @@ from app.intelligence.fallback_selection import (evaluate_fallback_candidates,
                                                   route_end_fallback_candidates)
 from app.navigation.arrival_profile import arrival_schedule_groundspeed
 from app.navigation.speed_conversion import indicated_to_true_airspeed
-from app.simulation.physics import TURN_RATE_DEG_PER_SEC
+from app.simulation.physics import TURN_RATE_DEG_PER_SEC, star_descent_limit, CLIMB_RATE_FPM
 
 
 class GuidanceAI:
@@ -46,6 +46,7 @@ class GuidanceAI:
         approach_handoff_validator=None,
         holding_level_decider=None,
         fallback_transition_validator=None,
+        crossing_altitude_controller=None,
     ):
 
         self.graph = graph
@@ -58,7 +59,7 @@ class GuidanceAI:
         self.approach_handoff_validator = approach_handoff_validator
         self.holding_level_decider = holding_level_decider
         self.fallback_transition_validator = fallback_transition_validator
-        self._progress = {}
+        self.crossing_altitude_controller = crossing_altitude_controller
 
         self.navigator = GraphNavigator(
             graph
@@ -75,7 +76,7 @@ class GuidanceAI:
             return
 
         if not aircraft.route:
-
+            self._record_progress(aircraft, dt)
             return
 
         previous_position = getattr(aircraft, "_guidance_previous_position", None)
@@ -190,6 +191,12 @@ class GuidanceAI:
             # target_node on the next waypoint. Reassert that pairing before
             # steering so stale targets cannot send an aircraft back to its
             # holding fix while the cursor has already advanced.
+            if active_holding_state.get("restore_pending") and self.holding_manager.is_holding_circuit_boundary(aircraft):
+                result = self.holding_manager.complete_holding_circuit(
+                    aircraft, self.holding_release_validator, self.holding_level_decider)
+                if result.get("released") and self.holding_release_callback:
+                    self.holding_release_callback(aircraft, result)
+                return
             next_index = aircraft.route_index + 1
             if 0 <= aircraft.route_index < len(aircraft.route) and next_index < len(aircraft.route):
                 aircraft.target_node = aircraft.route[next_index]
@@ -207,6 +214,7 @@ class GuidanceAI:
         route_waypoint_navigation = strict_arrival_navigation or active_holding_state is not None
         if strict_arrival_navigation:
             if aircraft.route_index < 0 or aircraft.route_index > len(aircraft.route):
+                self._record_progress(aircraft, dt)
                 return
             if aircraft.route_index == len(aircraft.route):
                 route_definition = self.arrival_routes.get(getattr(aircraft, "arrival_route_id", None), {})
@@ -343,6 +351,9 @@ class GuidanceAI:
             previous_position = None
         aircraft._guidance_previous_target = aircraft.target_node
 
+        if hasattr(self.graph, "nodes") and aircraft.target_node not in self.graph.nodes:
+            self._record_progress(aircraft, dt)
+            return
         self.apply_route_constraints(aircraft)
 
         node = self.graph.get_node(
@@ -659,12 +670,14 @@ class GuidanceAI:
                 if self.decision_event_callback is not None:
                     self.decision_event_callback(
                         aircraft, "HOLD_CIRCUIT_COMPLETED", aircraft.target_node,
-                        f"Completed circuit at cursor={aircraft.route_index}; requesting one safety reassessment",
+                        f"Completed circuit at cursor={aircraft.route_index}",
                     )
-                    self.decision_event_callback(
-                        aircraft, "HOLD_RELEASE_REQUESTED", aircraft.target_node,
-                        "One genuine circuit completed; requesting AI decision and deterministic safety validation",
-                    )
+                    hold = self.holding_manager.state_for(aircraft)
+                    if hold["completed_circuits"] + 1 >= hold["requested_circuits"]:
+                        self.decision_event_callback(
+                            aircraft, "HOLD_RELEASE_REQUESTED", reached_node,
+                            "Assigned circuits completed, requesting deterministic release validation",
+                        )
                 release = self.holding_manager.complete_holding_circuit(
                     aircraft,
                     self.holding_release_validator,
@@ -681,7 +694,7 @@ class GuidanceAI:
                             aircraft, "ROUTE_RESTORED", release.get("rejoin_waypoint"),
                             f"cursor={aircraft.route_index}; target={aircraft.target_node}; hold guidance released",
                         )
-                elif (release.get("success") or release.get("release_attempted")) \
+                elif (release.get("safety") or release.get("release_attempted")) \
                         and self.decision_event_callback is not None:
                     safety = release.get("safety", {})
                     decision_source = safety.get("decision_source") or "SAFETY_REJECTION"
@@ -700,9 +713,7 @@ class GuidanceAI:
                     return
 
                 is_departure = aircraft.phase == "DEPARTURE"
-                if is_departure:
-                    aircraft.phase = "FINAL"
-                else:
+                if not is_departure:
                     route_definition = self.arrival_routes.get(
                         getattr(aircraft, "arrival_route_id", None), {}
                     )
@@ -745,81 +756,65 @@ class GuidanceAI:
 
     def _record_progress(self, aircraft, dt=1.0, legitimate_wait=False):
         """Diagnose stale route targets without inventing motion or clearance."""
-        if getattr(aircraft, "phase", "") == "FINAL":
+        if getattr(aircraft, "phase", "") != "ARRIVAL":
             return
-        target = getattr(aircraft, "target_node", None)
-        route = getattr(aircraft, "route", None)
-        if not target or not route:
+        if legitimate_wait:
+            aircraft._arrival_progress = None
             return
-        key = id(aircraft)
-        distance = getattr(aircraft, "current_distance", None)
-        progress = getattr(self, "_progress", None)
-        if progress is None:
-            progress = self._progress = {}
-        state = progress.get(key)
-        signature = (getattr(aircraft, "route_index", None), target,
-                     getattr(aircraft, "clearance", None).direct_node
-                     if getattr(aircraft, "clearance", None) is not None else None)
+        route = aircraft.route or []
+        index = aircraft.route_index
+        hold = getattr(aircraft, "holding_route_id", None)
+        offset = int(bool(self.holding_manager and self.holding_manager.has_active_holding_route(aircraft)))
+        cursor = index + offset
+        expected = route[cursor] if 0 <= cursor < len(route) else None
+        target = aircraft.target_node
+        node = self.graph.nodes.get(target) if hasattr(self.graph, "nodes") else (self.graph.get_node(target) if target else None)
+        signature = (id(route), index, target, hold, offset, aircraft.clearance.direct_node)
+        position = (aircraft.lat, aircraft.lon)
+        distance = self._distance_nm(*position, node["lat"], node["lon"]) if node else None
+        along = cross = 0.0
+        if node and 0 < cursor < len(route):
+            origin = self.graph.get_node(route[cursor - 1])
+            if origin:
+                scale = 60 * math.cos(math.radians(origin["lat"]))
+                dx = (node["lon"] - origin["lon"]) * scale
+                dy = (node["lat"] - origin["lat"]) * 60
+                length = math.hypot(dx, dy)
+                if length:
+                    x = (aircraft.lon - origin["lon"]) * scale
+                    y = (aircraft.lat - origin["lat"]) * 60
+                    along = (x * dx + y * dy) / length
+                    cross = abs(x * dy - y * dx) / length
+        heading_error = abs(((getattr(aircraft, "target_heading_deg", None) or 0)
+                             - getattr(aircraft, "heading_deg", 0) + 180) % 360 - 180)
+        state = getattr(aircraft, "_arrival_progress", None)
         if state is None or state["signature"] != signature:
-            progress[key] = {"signature": signature, "elapsed": 0.0,
-                             "last_distance": distance}
+            aircraft._arrival_progress = dict(signature=signature, elapsed=0, position=position,
+                                              distance=distance, along=along, cross=cross, error=heading_error,
+                                              traveled=0.0, previous=position)
             return
-        if distance is not None and state["last_distance"] is not None and distance < state["last_distance"] - 0.01:
-            state["elapsed"] = 0.0
+        state["traveled"] += self._distance_nm(*state["previous"], *position)
+        state["previous"] = position
+        state["elapsed"] += max(0, dt)
+        if state["elapsed"] < self.PROGRESS_STALL_SECONDS:
+            return
+        aircraft._arrival_progress = None
+        displacement = self._distance_nm(*position, *state["position"])
+        if node is None or expected != target:
+            reason = "invalid route cursor or target"
+        elif displacement < 0.01:
+            reason = "stationary" if state["traveled"] < 0.01 else "oscillating without net progress"
+        elif (state["distance"] - distance > 0.01
+              or (along >= state["along"] - 0.01 and cross < state["cross"] - 0.01)
+              or heading_error < state["error"] - 1):
+            return
         else:
-            state["elapsed"] += max(0.0, float(dt or 0.0))
-        state["last_distance"] = distance
-        if legitimate_wait or state["elapsed"] < self.PROGRESS_STALL_SECONDS:
-            return
-        last_diagnostic = state.get("last_diagnostic_elapsed", -self.PROGRESS_STALL_SECONDS)
-        if state["elapsed"] - last_diagnostic >= self.PROGRESS_STALL_SECONDS:
-            state["last_diagnostic_elapsed"] = state["elapsed"]
-            logging.getLogger(__name__).warning(
-                "Arrival route progression stalled",
-                extra={
-                    "event": "ROUTE_PROGRESSION_BLOCKED",
-                    "aircraft_callsign": getattr(aircraft, "callsign", None),
-                    "route_id": getattr(aircraft, "arrival_route_id", None),
-                    "route_cursor": getattr(aircraft, "route_index", None),
-                    "assigned_waypoint": getattr(aircraft, "assigned_node", None),
-                    "target_waypoint": target,
-                    "clearance_direct_node": signature[2],
-                    "distance_nm": distance,
-                    "heading_deg": getattr(aircraft, "heading_deg", None),
-                    "target_heading_deg": getattr(aircraft, "target_heading_deg", None),
-                    "guidance_mode": getattr(aircraft, "phase", None),
-                    "hold_active": bool(self.holding_manager is not None
-                                        and self.holding_manager.has_active_holding_route(aircraft)),
-                    "reason": "target and route cursor remained unchanged without decreasing range",
-                },
-            )
-        # Repair only an impossible self-target. Holds and clearance waits
-        # have explicit reassessment paths and must remain untouched.
-        if (target == getattr(aircraft, "assigned_node", None)
-                and not (self.holding_manager is not None
-                         and self.holding_manager.has_active_holding_route(aircraft))
-                and not getattr(aircraft, "_approach_clearance_waiting", False)):
-            index = getattr(aircraft, "route_index", -1)
-            if isinstance(index, int) and index + 1 < len(route):
-                next_target = route[index + 1]
-                aircraft.target_node = next_target
-                aircraft.clearance.direct_node = next_target
-                state["signature"] = (index, next_target, next_target)
-                state["elapsed"] = 0.0
-                if self.decision_event_callback is not None:
-                    reason = (
-                        "Active target matched assigned fix for the stall threshold; "
-                        f"cursor={index} assigned={getattr(aircraft, 'assigned_node', None)} "
-                        f"target={target} clearance={getattr(aircraft.clearance, 'direct_node', None)} "
-                        f"approach_clearance={getattr(aircraft, 'approach_clearance', False)} "
-                        f"reservation={getattr(aircraft, '_approach_entry_node', None)} "
-                        f"hold={getattr(aircraft, 'holding_route_id', None)} "
-                        f"position=({getattr(aircraft, 'lat', None)},{getattr(aircraft, 'lon', None)}) "
-                        f"distance={getattr(aircraft, 'current_distance', None)}"
-                    )
-                    self.decision_event_callback(
-                        aircraft, "NAVIGATION STALL RECOVERED", next_target, reason
-                    )
+            reason = "moving without net route progress"
+        logging.getLogger(__name__).warning(
+            "Arrival route progression stalled",
+            extra=dict(event="ROUTE_PROGRESSION_BLOCKED", aircraft_callsign=aircraft.callsign,
+                       route_cursor=index, target_waypoint=target, expected_waypoint=expected,
+                       distance_nm=distance, displacement_nm=displacement, reason=reason))
 
     def _enter_pending_approach_hold(self, aircraft, safety, dt):
         """Keep an arrival flying a configured circuit while no entry is safe."""
@@ -932,83 +927,125 @@ class GuidanceAI:
                 return "receding_from_fix_without_capture_tube_passage", details
         return "capture_validation_rejected", details
 
+    def _star_range_nm(self, aircraft, profile):
+        """Use the active inbound leg for track ranges, and the fix itself for radial ranges."""
+        fix = self.graph.get_node(aircraft.target_node)
+        if not fix:
+            return None
+        radial = self._distance_nm(aircraft.lat, aircraft.lon, fix["lat"], fix["lon"])
+        cursor = getattr(aircraft, "route_index", 0)
+        if profile.get("range_type") != "track" or cursor <= 0:
+            return radial
+        origin = self.graph.get_node(aircraft.route[cursor - 1])
+        if not origin:
+            return None
+        scale = 60 * math.cos(math.radians(fix["lat"]))
+        dx = (fix["lon"] - origin["lon"]) * scale
+        dy = (fix["lat"] - origin["lat"]) * 60
+        length = math.hypot(dx, dy)
+        if not length:
+            return 0.0
+        remaining = ((fix["lon"] - aircraft.lon) * scale * dx
+                     + (fix["lat"] - aircraft.lat) * 60 * dy) / length
+        return max(0.0, min(1.0, remaining / length)) * (profile.get("leg_nm") or length)
+
     def apply_route_constraints(self, aircraft):
-        if not aircraft.route or aircraft.target_node is None or aircraft.phase == "FINAL":
+        aircraft.star_vertical_guidance = None
+        if (not aircraft.route or aircraft.target_node is None or aircraft.phase != "ARRIVAL"
+                or getattr(aircraft, "separation_status", None) == "CRITICAL CONFLICT"
+                or getattr(aircraft, "state", None) == "HOLDING"):
+            return
+        cursor = getattr(aircraft, "route_index", 0)
+        if not (0 <= cursor < len(aircraft.route) and aircraft.route[cursor] == aircraft.target_node):
             return
         active_holding = (self.holding_manager is not None
                           and self.holding_manager.has_active_holding_route(aircraft))
-        if not active_holding:
-            if aircraft.phase == "ARRIVAL":
-                scheduled_speed = arrival_schedule_groundspeed(
-                    aircraft.aircraft_type, getattr(aircraft, "altitude_ft", 0)
-                )
-                sequence_ceiling = getattr(aircraft, "_sequence_speed_ceiling", None)
-                if isinstance(sequence_ceiling, (int, float)):
-                    scheduled_speed = min(scheduled_speed, float(sequence_ceiling))
+        if active_holding:
+            return
+        scheduled_speed = arrival_schedule_groundspeed(
+            aircraft.aircraft_type, getattr(aircraft, "altitude_ft", 0)
+        )
+        sequence_ceiling = getattr(aircraft, "_sequence_speed_ceiling", None)
+        if isinstance(sequence_ceiling, (int, float)):
+            scheduled_speed = min(scheduled_speed, float(sequence_ceiling))
+        aircraft.assign_speed(scheduled_speed)
+        route_id = str(getattr(aircraft, "arrival_route_id", ""))
+        waypoint_name = str(aircraft.target_node).upper()
+        route_profiles = self.arrival_profiles.get(route_id, {})
+        if not isinstance(route_profiles, dict):
+            return
+        point_profile = route_profiles.get(waypoint_name, {})
+        if not isinstance(point_profile, dict):
+            aircraft.target_vertical_speed_fpm = None
+            return
+
+        altitude_constraint = point_profile.get("altitude")
+        if isinstance(altitude_constraint, dict):
+            altitude = altitude_constraint.get("feet")
+            constraint_type = altitude_constraint.get("type", "AT")
+        elif isinstance(altitude_constraint, (int, float)) and not isinstance(altitude_constraint, bool):
+            altitude = altitude_constraint
+            constraint_type = "AT"
+        else:
+            # Non-published STAR profile altitudes guide descent between
+            # mandatory constraints. Without this fallback a waypoint
+            # with no published altitude leaves the previous target active.
+            altitude = point_profile.get("profile_altitude_ft")
+            constraint_type = "AT"
+        speed_constraint = point_profile.get("speed")
+        speed = speed_constraint.get("knots") if isinstance(speed_constraint, dict) else speed_constraint
+        distance_nm = self._star_range_nm(aircraft, point_profile) if point_profile else None
+        if getattr(self, "crossing_altitude_controller", None) and distance_nm is not None:
+            issued = self.crossing_altitude_controller(aircraft, route_profiles, distance_nm)
+            if issued is not None:
+                altitude, constraint_type = issued, "AT"
+        # The CSV leg length defines the band. Interpolate profiled speeds only
+        # within this leg, with the active restriction and sequencing limit applied below.
+        planned_gs = None
+        leg_nm = point_profile.get("leg_nm")
+        if cursor > 0 and distance_nm is not None and leg_nm and isinstance(speed, (int, float)):
+            previous = route_profiles.get(aircraft.route[cursor - 1], {}).get("speed")
+            if isinstance(previous, dict) and isinstance(previous.get("knots"), (int, float)):
+                fraction_left = min(1.0, max(0.0, distance_nm / leg_nm))
+                planned_ias = speed + (previous["knots"] - speed) * fraction_left
+                planned_gs = indicated_to_true_airspeed(planned_ias, aircraft.altitude_ft)
+                scheduled_speed = min(scheduled_speed, planned_gs)
                 aircraft.assign_speed(scheduled_speed)
-            route_id = str(getattr(aircraft, "arrival_route_id", ""))
-            waypoint_name = str(aircraft.target_node).upper()
-            route_profiles = self.arrival_profiles.get(route_id, {})
-            if not isinstance(route_profiles, dict):
-                return
-            point_profile = route_profiles.get(waypoint_name, {})
-            if not isinstance(point_profile, dict):
-                aircraft.target_vertical_speed_fpm = None
-                return
 
-            altitude_constraint = point_profile.get("altitude")
-            if isinstance(altitude_constraint, dict):
-                altitude = altitude_constraint.get("feet")
-                constraint_type = altitude_constraint.get("type", "AT")
-            elif isinstance(altitude_constraint, (int, float)) and not isinstance(altitude_constraint, bool):
-                altitude = altitude_constraint
-                constraint_type = "AT"
+        if isinstance(altitude, (int, float)) and not isinstance(altitude, bool) and altitude > 0:
+            current_altitude = float(getattr(aircraft, "altitude_ft", 0))
+            if constraint_type == "AT_OR_BELOW":
+                commanded_altitude = min(current_altitude, float(altitude))
+            elif constraint_type == "AT_OR_ABOVE":
+                commanded_altitude = max(current_altitude, float(altitude))
             else:
-                # Non-published STAR profile altitudes guide descent between
-                # mandatory constraints. Without this fallback a waypoint
-                # with no published altitude leaves the previous target active.
-                altitude = point_profile.get("profile_altitude_ft")
-                constraint_type = "AT"
-            speed_constraint = point_profile.get("speed")
-            speed = speed_constraint.get("knots") if isinstance(speed_constraint, dict) else speed_constraint
-            vertical_profile = point_profile.get("vertical_profile") or {}
-            descent_rate = vertical_profile.get("descent_ft_per_nm") if isinstance(vertical_profile, dict) else None
-
-            if (getattr(aircraft, "separation_status", None) != "CRITICAL CONFLICT"
-                    and isinstance(altitude, (int, float)) and not isinstance(altitude, bool) and altitude > 0):
-                current_altitude = float(getattr(aircraft, "altitude_ft", 0))
-                if constraint_type == "AT_OR_BELOW":
-                    commanded_altitude = min(current_altitude, float(altitude))
-                elif constraint_type == "AT_OR_ABOVE":
-                    commanded_altitude = max(current_altitude, float(altitude))
-                else:
-                    commanded_altitude = float(altitude)
-                aircraft.assign_altitude(commanded_altitude)
-                try:
-                    fix = self.graph.get_node(aircraft.target_node)
-                    distance_nm = self._distance_nm(
-                        aircraft.lat, aircraft.lon, fix["lat"], fix["lon"]
-                    )
-                except (KeyError, TypeError, ValueError):
-                    distance_nm = 0.0
-                target_speed = float(getattr(aircraft, "target_speed_kts", 0) or
-                                     getattr(aircraft, "speed_kts", 0) or 0)
-                altitude_delta = commanded_altitude - current_altitude
-                required_rate = (altitude_delta * max(target_speed, 1.0)
-                                 / max(distance_nm * 60.0, 1.0))
-                aircraft.target_vertical_speed_fpm = max(-1500.0, min(1500.0, required_rate))
-            if isinstance(speed, (int, float)) and not isinstance(speed, bool) and speed > 0:
-                speed = indicated_to_true_airspeed(speed, getattr(aircraft, "altitude_ft", 0))
-                if isinstance(speed_constraint, dict) and speed_constraint.get("type") == "MAX":
-                    current_target = getattr(aircraft, "target_speed_kts", None)
-                    if current_target is None:
-                        current_target = aircraft.speed_kts
-                    if current_target > speed:
-                        aircraft.assign_speed(speed)
-                else:
-                    aircraft.assign_speed(speed)
-            if getattr(aircraft, "separation_status", None) == "CRITICAL CONFLICT":
+                commanded_altitude = float(altitude)
+            aircraft.assign_altitude(commanded_altitude)
+            if distance_nm is None:
                 aircraft.target_vertical_speed_fpm = None
+                return
+            target_speed = float(getattr(aircraft, "speed_kts", 0) or 0)
+            altitude_delta = commanded_altitude - current_altitude
+            required_rate = (altitude_delta * max(target_speed, 1.0)
+                             / max(distance_nm * 60.0, 1.0))
+            limited = max(-star_descent_limit(aircraft), min(CLIMB_RATE_FPM, required_rate))
+            aircraft.target_vertical_speed_fpm = limited
+            aircraft.star_vertical_guidance = {
+                "fix": waypoint_name, "required_fpm": required_rate, "limited_fpm": limited,
+                "performance_limited": limited != required_rate,
+            }
+        if isinstance(speed, (int, float)) and not isinstance(speed, bool) and speed > 0:
+            speed = indicated_to_true_airspeed(speed, getattr(aircraft, "altitude_ft", 0))
+            if isinstance(speed_constraint, dict) and speed_constraint.get("type") == "MAX":
+                current_target = getattr(aircraft, "target_speed_kts", None)
+                if current_target is None:
+                    current_target = aircraft.speed_kts
+                if current_target > speed:
+                    aircraft.assign_speed(speed)
+            else:
+                aircraft.assign_speed(min(speed, planned_gs) if planned_gs is not None else speed)
+        if isinstance(sequence_ceiling, (int, float)):
+            aircraft.assign_speed(min(aircraft.target_speed_kts, sequence_ceiling))
 
     def _taxi(
         self,

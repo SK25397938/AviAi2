@@ -1,5 +1,5 @@
 from .loader import NavigationLoader
-from .graph import NavigationGraph
+from .navigation_graph import NavigationGraph
 from .procedure import ProcedureManager
 
 
@@ -32,6 +32,8 @@ class NavigationEngine:
             for wp in self.waypoints["waypoints"]
         }
 
+        for waypoint in self.waypoints_by_name.values():
+            self.graph.add_node(waypoint["name"], waypoint["lat"], waypoint["lon"])
         self.build_graph()
 
     def build_graph(self):
@@ -50,7 +52,7 @@ class NavigationEngine:
 
                 for i in range(len(route) - 1):
 
-                    self.graph.add_edge(
+                    self.graph.connect(
                         route[i]["fix"],
                         route[i + 1]["fix"]
                     )

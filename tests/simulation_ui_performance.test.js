@@ -7,25 +7,69 @@ const path = require("node:path");
 const page = fs.readFileSync(path.join(__dirname, "..", "static", "sim.html"), "utf8");
 
 function instructionRenderer() {
-  const match = page.match(/function renderInstructionLog\(log\)\s*\{[\s\S]*?\n\}/);
-  assert.ok(match, "instruction renderer exists");
-  const body = {writes: 0, html: ""};
-  Object.defineProperty(body, "innerHTML", {
-    get() { return this.html; },
-    set(value) { this.writes++; this.html = value; }
+  const html = fs.readFileSync(path.join(__dirname, "..", "static", "commands.html"), "utf8");
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  let writes = 0;
+  class Element {
+    constructor(id) {
+      this.id = id;
+      this.children = [];
+      this.text = "";
+    }
+    get connected() { return this === feed || Boolean(this.parent?.connected); }
+    set textContent(value) {
+      if (this.connected) writes++;
+      this.text = value;
+    }
+    append(...nodes) {
+      if (this.connected) writes++;
+      for (const node of nodes) {
+        node.parent = this;
+        this.children.push(node);
+      }
+    }
+    replaceChildren(...nodes) {
+      this.children = [];
+      this.append(...nodes);
+    }
+    cloneNode() {
+      const copy = new Element(this.id);
+      copy.append(...this.children.map(child => child.cloneNode(true)));
+      return copy;
+    }
+    *walk() {
+      yield this;
+      for (const child of this.children) yield* child.walk();
+    }
+    querySelector(selector) {
+      return [...this.walk()].find(node => "#" + node.id === selector);
+    }
+  }
+  const feed = new Element("main");
+  feed.append(...["depCount", "depList", "arrCount", "arrList"].map(id => new Element(id)));
+  writes = 0;
+  let socket;
+  vm.runInNewContext(script, {
+    window: {}, location: {protocol: "http:", host: "localhost"},
+    WebSocket: class { constructor() { socket = this; } },
+    document: {
+      querySelector: () => feed, getElementById: () => new Element(),
+      createElement: () => new Element()
+    },
+    console: {error: (...args) => assert.fail(args.join(" "))}
   });
-  const context = {
-    document: {getElementById: () => body},
-    escapeLogText: value => String(value == null ? "" : value)
-      .replace(/[&<>"']/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"})[ch]),
-    lastInstructionLogSignature: null
+  return {
+    send(log, aircraft = []) {
+      socket.onmessage({data: JSON.stringify({instruction_log: log, aircraft})});
+    },
+    writes: () => writes,
+    rows: id => [...feed.querySelector("#" + id).walk()]
+      .filter(node => node.className === "instruction").map(node => node.text)
   };
-  vm.runInNewContext(match[0], context);
-  return {render: context.renderInstructionLog, body};
 }
 
 test("500-entry WebSocket instruction snapshots use one DOM write and skip repeats", () => {
-  const {render, body} = instructionRenderer();
+  const {send, writes, rows} = instructionRenderer();
   const entries = Array.from({length: 500}, (_, index) => ({
     time: `12:00:${String(index % 60).padStart(2, "0")}`,
     callsign: `AC${index}`,
@@ -33,18 +77,27 @@ test("500-entry WebSocket instruction snapshots use one DOM write and skip repea
     instruction: `Proceed to FIX${index}`
   }));
 
-  render(entries);
-  assert.equal(body.writes, 1);
-  assert.equal((body.html.match(/class="log-entry"/g) || []).length, 500);
-  render(entries);
-  assert.equal(body.writes, 1, "unchanged snapshots do not reparse all log rows");
+  entries[0].controller = "ATC";
+  const active = [{callsign: "AC0", phase: "DEPARTURE"}];
+  send(entries, active);
+  assert.equal(writes(), 1);
+  assert.deepEqual(rows("depList"), ["Proceed to FIX0"]);
+  assert.equal(rows("arrList").length, 499);
+  send(entries, active);
+  assert.equal(writes(), 1, "freshly parsed identical snapshot causes no DOM writes");
 
+  active[0].phase = "FINAL";
+  send(entries, active);
+  assert.equal(writes(), 2);
+  assert.equal(rows("arrList").length, 500);
   const next = entries.slice(1).concat({
     time: "12:01:00", callsign: "AC500", controller: "Arrival", instruction: "Proceed to APP32"
   });
-  render(next);
-  assert.equal(body.writes, 2, "a changed capped log refreshes once");
-  assert.match(body.html, /Proceed to APP32/);
+  send(next, active);
+  assert.equal(writes(), 3);
+  assert.equal(rows("arrList").length, 500);
+  assert.equal(rows("arrList")[0], "Proceed to APP32");
+  assert.ok(!rows("arrList").includes("Proceed to FIX0"));
 });
 
 test("WebSocket handler does not dump full aircraft payloads to the console", () => {
@@ -84,4 +137,14 @@ test("simulation and legacy pages contain no terrain elevation feature or module
   }
   assert.equal(fs.existsSync(path.join(__dirname, "..", "app", "static", "js", "terrain_elevation.js")), false,
     "terrain renderer module is removed");
+});
+
+test("Tower history stays chronological and separate from arrivals after aircraft leave", () => {
+  const {send, rows} = instructionRenderer();
+  const events = ["Cleared for takeoff", "Takeoff clearance revoked", "Cleared for takeoff", "Takeoff roll commenced"];
+  const log = events.map(instruction => ({controller: "Tower", callsign: "KLM158", instruction}));
+  log.splice(2, 0, {controller: "Approach", callsign: "DLH150", instruction: "Proceed to FAF"});
+  send(log);
+  assert.deepEqual(rows("depList"), events);
+  assert.deepEqual(rows("arrList"), ["Proceed to FAF"]);
 });

@@ -665,9 +665,8 @@ class HoldingManager:
             "holding_node_ids": holding_nodes, "holding_waypoints": hold_points,
             "holding_circuit_waypoints": circuit_points,
             "repeat_circuit_waypoints": hold_points[1:],
-            # A hold instruction authorizes one circuit at a time. Future
-            # circuits are only added after the circuit-boundary assessment.
-            "circuit_length": len(circuit_names), "requested_circuits": 1,
+            # Insert one physical lap at a time, preserving the original assignment.
+            "circuit_length": len(circuit_names), "requested_circuits": circuits,
             "scheduled_circuits": 1, "completed_circuits": 0,
             "next_circuit_end_index": hold_start + len(circuit_names) - 1,
             "assigned_holding_level_ft": altitude,
@@ -711,7 +710,7 @@ class HoldingManager:
         print(f"HOLD ENTRY | callsign={aircraft.callsign} fix={trigger} route={holding.get('id')} "
               f"level={altitude}ft occupancy={self.holding_occupancy(holding_route_id)}/{holding.get('capacity', 1)}")
         print(f"HOLD | callsign={aircraft.callsign} fix={trigger} altitude={altitude}ft speed={speed:g}kt")
-        print(f"HOLD CIRCUIT START | callsign={aircraft.callsign} circuit=1/1")
+        print(f"HOLD CIRCUIT START | callsign={aircraft.callsign} scheduled=1 assigned={circuits}")
         print(f"HOLD ACTIVATION | callsign={aircraft.callsign} "
               f"holding_route={holding.get('id')} hold_fix={trigger} hold_active=true")
         print(f"AIRCRAFT ROUTE | callsign={aircraft.callsign} "
@@ -737,6 +736,8 @@ class HoldingManager:
             "rejoin_node": state["rejoin_node"],
             "circuits_completed": state["completed_circuits"],
             "requested_circuits": state["requested_circuits"],
+            "extra_circuits": max(0, state["scheduled_circuits"] - state["requested_circuits"]),
+            "extension_reason": state.get("last_release_rejection_reason"),
             "holding_age_seconds": max(0.0, time.monotonic() - state["holding_since"]),
             "priority_score": self.holding_priority_score(state),
         }
@@ -757,7 +758,9 @@ class HoldingManager:
         index = getattr(aircraft, "route_index", -1)
         if index != state.get("next_circuit_end_index"):
             return self._result(False, "Aircraft has not completed a holding circuit")
-        state["completed_circuits"] += 1
+        if state.get("last_counted_boundary") != index:
+            state["last_counted_boundary"] = index
+            state["completed_circuits"] += 1
         aircraft.holding_circuits_completed = state["completed_circuits"]
         state["last_release_evaluation_at"] = time.monotonic()
         state["priority_score"] = self.holding_priority_score(state)
@@ -769,7 +772,10 @@ class HoldingManager:
                    "holding_age_seconds": max(0.0, time.monotonic() - state.get("holding_since", time.monotonic())),
                    "holding_level_ft": state.get("assigned_holding_level_ft")})
         print(f"HOLD CIRCUIT COMPLETE | callsign={aircraft.callsign} "
-              f"circuit={state['completed_circuits']}/{state['requested_circuits']} fix={state['rejoin_waypoint']}")
+              f"completed={state['completed_circuits']} assigned={state['requested_circuits']} fix={state['rejoin_waypoint']}")
+        if state["completed_circuits"] < state["requested_circuits"]:
+            self._append_next_circuit(aircraft, state, index)
+            return self._result(True, "Continuing assigned holding circuits", released=False)
         safety = can_release(aircraft) if can_release is not None else {"safe": True, "reason": "No release validator configured"}
         if isinstance(safety, bool):
             safety = {"safe": safety, "reason": "Downstream route check"}
@@ -793,6 +799,7 @@ class HoldingManager:
             previous_hold = state.get("holding_route_id")
             released = self.restore_original_route(aircraft, circuit_boundary=True)
             if not released.get("success"):
+                state["restore_pending"] = True
                 # A safe approach decision is not a committed clearance until
                 # the permanent route has actually replaced the hold route.
                 aircraft.approach_clearance = False
@@ -840,9 +847,7 @@ class HoldingManager:
         print(f"APPROACH CLEARANCE DENIED | callsign={aircraft.callsign} reason={safety.get('reason', '')}")
         aircraft.approach_clearance = False
         if state["completed_circuits"] >= state["requested_circuits"]:
-            if state["completed_circuits"] < self.MAX_PLANNED_CIRCUITS:
-                state["requested_circuits"] = state["completed_circuits"] + 1
-            else:
+            if state["completed_circuits"] >= self.MAX_PLANNED_CIRCUITS:
                 state["safety_exception_circuits"] += 1
                 logging.getLogger(__name__).critical(
                     "HOLD_SAFETY_EXCEPTION",
@@ -903,14 +908,18 @@ class HoldingManager:
             elif level_decider is not None:
                 print(f"HOLD LEVEL DECISION | callsign={aircraft.callsign} "
                       f"level={current_level}ft action=REMAIN_OR_REJECTED")
+        state.pop("restore_pending", None)
+        self._append_next_circuit(aircraft, state, index)
+        return self._result(True, "Downstream traffic unsafe; continue holding", released=False,
+                            safety=safety, completed_circuits=state["completed_circuits"])
+
+    def _append_next_circuit(self, aircraft, state, index):
         state["scheduled_circuits"] += 1
         state["next_circuit_end_index"] = index + len(state["repeat_circuit_waypoints"])
         print(f"ADDITIONAL HOLD CIRCUIT | callsign={aircraft.callsign} next={state['scheduled_circuits']} "
               f"planned={state['requested_circuits']} safety_exception={state['completed_circuits'] >= self.MAX_PLANNED_CIRCUITS}")
         self._schedule_holding_circuit(aircraft, state, index)
-        state["holding_rejoin_index"] += state["circuit_length"]
-        return self._result(True, "Downstream traffic unsafe; continue holding", released=False,
-                            safety=safety, completed_circuits=state["completed_circuits"])
+        state["holding_rejoin_index"] += len(state["repeat_circuit_waypoints"])
 
     @staticmethod
     def _schedule_holding_circuit(aircraft, state, index):
@@ -920,8 +929,7 @@ class HoldingManager:
         aircraft.target_node = aircraft.route[index + 1]
         if getattr(aircraft, "clearance", None) is not None:
             aircraft.clearance.direct_node = aircraft.target_node
-        print(f"HOLD CIRCUIT START | callsign={aircraft.callsign} "
-              f"circuit={state['scheduled_circuits']}/{state['requested_circuits']}")
+        print(f"HOLD CIRCUIT START | callsign={aircraft.callsign} scheduled={state['scheduled_circuits']} assigned={state['requested_circuits']}")
 
     def is_holding_circuit_boundary(self, aircraft):
         state = self.state_for(aircraft)
@@ -1061,6 +1069,7 @@ class HoldingManager:
                 "active": True, "waypoints": list(state["holding_waypoints"]),
                 "circuits_completed": state["completed_circuits"],
                 "requested_circuits": state["requested_circuits"],
+                "extra_circuits": max(0, state["scheduled_circuits"] - state["requested_circuits"]),
                 "holding_level_ft": getattr(aircraft, "holding_altitude_ft", None),
                 "rejoin_node": state["rejoin_node"],
             })

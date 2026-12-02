@@ -9,7 +9,7 @@
 ![Python](https://img.shields.io/badge/Python-3.x-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white)
 ![MapLibre](https://img.shields.io/badge/MapLibre-maps-396CB2)
-![Mistral](https://img.shields.io/badge/LLM-Mistral-FF7000)
+![Groq](https://img.shields.io/badge/LLM-Groq-FF7000)
 ![Redis](https://img.shields.io/badge/State-Redis-DC382D?logo=redis&logoColor=white)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
@@ -124,7 +124,7 @@ flowchart TB
     end
 
     subgraph AI["AI Decision Layer"]
-        MISTRAL["Mistral LLM"]
+        GROQ["Groq LLM"]
         VALIDATION["Deterministic Safety Validation"]
     end
 
@@ -156,7 +156,7 @@ flowchart TB
 | **Holding Manager** | Holding entry, circuits, release and rejoin |
 | **Approach Allocator** | Approach selection and reservation ownership |
 | **Conflict Detection** | Predicted traffic separation |
-| **Mistral LLM** | Operational decision recommendations |
+| **Groq LLM** | Operational decision recommendations |
 | **Safety Validator** | Validation before operational actions are committed |
 | **MapLibre** | Interactive airport and airspace visualization |
 
@@ -607,7 +607,7 @@ The system keeps the **active route, assigned waypoint, target node, heading and
 
 The LLM **recommends**; deterministic components **validate and execute**.
 
-| AI responsibilities (Mistral) | Deterministic responsibilities |
+| AI responsibilities (Groq) | Deterministic responsibilities |
 |---|---|
 | HOLD / RELEASE | Aircraft identity and session |
 | Approach sequencing | Current route and navigation state |
@@ -623,7 +623,7 @@ The LLM **recommends**; deterministic components **validate and execute**.
 sequenceDiagram
     participant E as Simulation Engine
     participant C as Controller Intelligence
-    participant L as Mistral LLM
+    participant L as Groq LLM
     participant V as Safety Validator
     participant N as Navigation System
 
@@ -645,6 +645,32 @@ sequenceDiagram
 **Malformed, delayed or unavailable AI responses must never bypass deterministic safety validation.** Simulation-session identifiers also scope controller decisions so stale or cross-session decisions cannot affect the wrong aircraft.
 
 ---
+
+### Normal-session traffic generation audit
+
+Each one-second simulation step calls `SimulationEngine.update` in `app/simulation/engine.py`. It processes arrivals, departure demand, the departure queue and then cruise generation before aircraft movement. Manual test sessions suspend normal generation. OpenSky defaults to disabled.
+
+| Scheduler | Timing and eligibility | Position and initial state |
+|---|---|---|
+| Arrivals · `app/simulation/traffic_manager.py`, `TrafficManager.update` and `spawn_initial_arrivals` | First arrival after a uniform 2–18 s. The repeating 510 s cycle has 210 s low, 180 s medium and 120 s high waves. Uniform gaps after the 0.90 scale are 63–94.5, 37.8–64.8 and 25.2–43.2 s. Wave caps are 5, 9 and 13. | `SimulationEngine.spawn_due_arrivals`, `_arrival_route_for`, `spawn` and `_initialize_arrival_route` use the first named waypoint of a randomly chosen least-loaded STAR. The entry must be at least 6 NM from other active traffic. The CSV profile initializes altitude, with type performance as fallback. Initial speed comes from type performance. The speed target uses the arrival schedule and first-fix IAS constraint converted to TAS. |
+| Departures · `app/simulation/traffic_scheduler.py`, `TrafficScheduler.initialize_schedule` and `get_due_departures` | On fresh initialization, shuffle unscheduled parked aircraft, release the first immediately and spread the rest by random integer gaps of 55–115 s. Poll every tick. All due aircraft can queue together when the active count is below the wave and global caps. Turnaround after landing is 2,700–7,200 s. Completed departures recycle to waiting arrivals after 35–70 s. | `SimulationEngine.process_due_departures` matches destination to a configured runway-compatible SID. `DepartureQueue.add` rejects duplicate callsigns. `_stage_next_departure` materializes only the FIFO head, at configured H10, stationary at its runway-profile height or 20 ft. `_process_departure_queue` obtains Tower authorization, waits 3 s and rechecks runway ownership before moving to the threshold. An arrival can revoke authorization. At liftoff the runway is released and the next head can stage after 2 s. |
+| Cruise · `SimulationEngine._process_cruise_spawns`, `_cruise_route_for_airway` and `spawn_cruising_aircraft` | Independent 60 s timer. At capacity or without a usable route, keep the timer due and retry next tick. Round-robin over forward then reverse direction for V1, W14, G450, A474, B459, P751 and N571. Type rotation is A320, B737, A359, B788, B77W, B748 and A388. | Spawn at the selected end of verified source-ordered geometry. Every route edge must exist. Level is selected from type- and direction-compatible FL310–390 levels. Initial speed is the type's cruise Mach converted to TAS. DOGET departures on N571 still join V2 at SUGID. |
+
+The roster limit is 100. Its 81 configured entries seed 57 waiting arrivals and 24 parked departures in a fresh database. Arrival entry fixes are AKTIV, IPNIB, EXOLU, OPAKA, AGELA, BEDOL, EPKOS, BISET, DARMI, ERVIS, GUNDI, KABSO and SUGID. Arrivals select a waiting roster entry at random. There is no additional per-tick probability roll. The arrival wave count excludes STAR aircraft on final, while its global gate of 13 counts all active aircraft. Departure admission and cruise count all active aircraft for both gates. A queued departure can subsequently stage when the gates are full, so the observed active total can exceed 13. Approach reservations and holding capacity affect traffic residence time. Runway occupancy gates takeoff directly.
+
+Cruise endpoint pairs in forward/reverse order are KARKU/BBB, EXOLU/TAXUN, TAMID/ORLID, BODAR/MURUS, BBB/CLAVA, ANGAL/BBB and AGELA/DOGET respectively. Shared fixes can be endpoints on one airway and intermediate on another. The STAR profile interpolation calculates height only. Snapshots show positions after movement. Manual test arrivals can start at a selected configured waypoint with a uniquely resolved continuation and compatible profile.
+
+**Measured simulated hour.** An isolated fresh roster ran for 3,600 one-second engine updates with random seed 42 for traffic and departure scheduling, simulated wall time for database timers, and the remote model offline. Counts were recorded at aircraft insertion. Queued demand alone does not count as a spawn. The baseline and corrected runs yielded the same counts.
+
+| Metric | Arrivals | Departures | Cruise |
+|---|---:|---:|---:|
+| Spawned during the hour | 4 | 12 | 4 |
+| Active at 15 min | 4 | 5 | 4 |
+| Active at 30 min | 4 | 12 | 3 |
+| Active at 45 min | 3 | 10 | 3 |
+| Active at 60 min | 2 | 9 | 3 |
+
+Both runs logged four aircraft-update errors naming APP32, APP38 (twice) and APP25. The table includes those runs as observed. Persisted demand, timing, model decisions and traffic occupying the shared capacity can produce different hourly totals.
 
 ## 12. Test Mode and Simulation Isolation
 
@@ -712,7 +738,7 @@ The frontend uses MapLibre to visualize the simulation. Aircraft markers persist
 | Frontend | HTML, CSS, JavaScript |
 | Interactive maps | MapLibre |
 | Real-time communication | WebSockets |
-| AI decision-making | Mistral LLM |
+| AI decision-making | Groq LLM |
 | Simulation | Custom Python aircraft simulation engine |
 | Navigation | Configured routes and waypoint geometry |
 | State management | Redis and in-memory simulation state |
@@ -801,7 +827,7 @@ pip install -r requirements.txt
 Create a `.env` file in the project root:
 
 ```env
-MISTRAL_API_KEY=your_mistral_api_key
+GROQ_API_KEY=
 ```
 
 Configure Redis and any other services according to your environment.

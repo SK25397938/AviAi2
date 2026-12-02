@@ -1,0 +1,1370 @@
+{
+  "dataset_name": "Selected Mumbai FIR airway network",
+  "source_file": "Mumbai FIR airspace map (2)(3).html",
+  "source_section": "D.aw",
+  "requested_airways": [
+    "V1",
+    "V2",
+    "N571",
+    "P547",
+    "P751",
+    "G450",
+    "B459",
+    "A474",
+    "W28",
+    "Q19",
+    "Q29",
+    "Z1",
+    "G208",
+    "Q1",
+    "W61",
+    "W14",
+    "M368",
+    "L505"
+  ],
+  "airway_count": 17,
+  "missing_from_source": [
+    "P547"
+  ],
+  "possible_name_confusion": {
+    "P547": "P547 is not present in the supplied source. P574 is present, but is not substituted automatically."
+  },
+  "coordinate_order": "latitude, longitude",
+  "sequence_warning": "Only records with waypoint_sequence_ordered=true have ordered geometry in the supplied source. Do not infer direction or join order for unverified records.",
+  "airway_summary": {
+    "ordered_airways": 16,
+    "order_unverified_airways": 1,
+    "waypoint_records": 102
+  },
+  "airways": [
+    {
+      "airway": "V1",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 4,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "KARKU",
+          "latitude": 20.9744,
+          "longitude": 69.1108,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "BIMOT",
+          "latitude": 19.87,
+          "longitude": 70.3517,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "SAKUN",
+          "latitude": 19.6075,
+          "longitude": 71.1969,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 4,
+          "fix": "BBB",
+          "latitude": 19.0864,
+          "longitude": 72.8742,
+          "coordinate_source": "navaid"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          20.9744,
+          69.1108
+        ],
+        [
+          19.87,
+          70.3517
+        ],
+        [
+          19.6075,
+          71.1969
+        ],
+        [
+          19.0864,
+          72.8742
+        ]
+      ],
+      "source_note": "KARKU-BIMOT 96 NM 3000 ft; BIMOT-SAKUN 50 NM 2000 ft; SAKUN-Mumbai 100 NM 2000 ft"
+    },
+    {
+      "airway": "V2",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 4,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "SUGID",
+          "latitude": 19.5508,
+          "longitude": 69.3497,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "BIMOT",
+          "latitude": 19.87,
+          "longitude": 70.3517,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "SAKUN",
+          "latitude": 19.6075,
+          "longitude": 71.1969,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 4,
+          "fix": "BBB",
+          "latitude": 19.0864,
+          "longitude": 72.8742,
+          "coordinate_source": "navaid"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          19.5508,
+          69.3497
+        ],
+        [
+          19.87,
+          70.3517
+        ],
+        [
+          19.6075,
+          71.1969
+        ],
+        [
+          19.0864,
+          72.8742
+        ]
+      ],
+      "source_note": "SUGID-BIMOT 60 NM 2000 ft; then as V1"
+    },
+    {
+      "airway": "N571",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 5,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "AGELA",
+          "latitude": 16.6067,
+          "longitude": 75.4658,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "ENTUG",
+          "latitude": 17.2103,
+          "longitude": 74.2589,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "BEKUT",
+          "latitude": 17.7225,
+          "longitude": 73.2181,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 4,
+          "fix": "SUGID",
+          "latitude": 19.5508,
+          "longitude": 69.3497,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 5,
+          "fix": "DOGET",
+          "latitude": 21.1175,
+          "longitude": 66.0003,
+          "coordinate_source": "waypoint"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          16.6067,
+          75.4658
+        ],
+        [
+          17.2103,
+          74.2589
+        ],
+        [
+          17.7225,
+          73.2181
+        ],
+        [
+          19.5508,
+          69.3497
+        ],
+        [
+          21.1175,
+          66.0003
+        ]
+      ],
+      "source_note": "246 NM 8000 ft segment (chart label)"
+    },
+    {
+      "airway": "P751",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 9,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "ANGAL",
+          "latitude": 16.235,
+          "longitude": 60.0017,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "MAMIG",
+          "latitude": 16.6833,
+          "longitude": 61.7781,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "RIGLO",
+          "latitude": 16.7433,
+          "longitude": 62.0214,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 4,
+          "fix": "BOLUR",
+          "latitude": 17.0114,
+          "longitude": 63.1225,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 5,
+          "fix": "LADIB",
+          "latitude": 17.2844,
+          "longitude": 64.3672,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 6,
+          "fix": "LEMAX",
+          "latitude": 17.6178,
+          "longitude": 65.7836,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 7,
+          "fix": "LEGEN",
+          "latitude": 18.0761,
+          "longitude": 67.825,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 8,
+          "fix": "BISET",
+          "latitude": 18.3892,
+          "longitude": 69.3017,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 9,
+          "fix": "BBB",
+          "latitude": 19.0864,
+          "longitude": 72.8742,
+          "coordinate_source": "navaid"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          16.235,
+          60.0017
+        ],
+        [
+          16.6833,
+          61.7781
+        ],
+        [
+          16.7433,
+          62.0214
+        ],
+        [
+          17.0114,
+          63.1225
+        ],
+        [
+          17.2844,
+          64.3672
+        ],
+        [
+          17.6178,
+          65.7836
+        ],
+        [
+          18.0761,
+          67.825
+        ],
+        [
+          18.3892,
+          69.3017
+        ],
+        [
+          19.0864,
+          72.8742
+        ]
+      ],
+      "source_note": "BISET-Mumbai 208 NM 3200 ft"
+    },
+    {
+      "airway": "G450",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 12,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "TAMID",
+          "latitude": 20.6883,
+          "longitude": 77.8489,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "NINAT",
+          "latitude": 20.5467,
+          "longitude": 77.4156,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "DUBOX",
+          "latitude": 20.3708,
+          "longitude": 76.8322,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 4,
+          "fix": "OPAKA",
+          "latitude": 19.6058,
+          "longitude": 74.5494,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 5,
+          "fix": "BBB",
+          "latitude": 19.0864,
+          "longitude": 72.8742,
+          "coordinate_source": "navaid"
+        },
+        {
+          "sequence": 6,
+          "fix": "DARMI",
+          "latitude": 17.795,
+          "longitude": 70.5775,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 7,
+          "fix": "MEPAT",
+          "latitude": 17.1928,
+          "longitude": 69.5497,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 8,
+          "fix": "MESAN",
+          "latitude": 16.2678,
+          "longitude": 67.9417,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 9,
+          "fix": "METIP",
+          "latitude": 15.5844,
+          "longitude": 66.8336,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 10,
+          "fix": "DONSA",
+          "latitude": 14.5883,
+          "longitude": 65.1933,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 11,
+          "fix": "UNRIV",
+          "latitude": 13.5947,
+          "longitude": 63.5986,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 12,
+          "fix": "ORLID",
+          "latitude": 11.3033,
+          "longitude": 60.0,
+          "coordinate_source": "waypoint"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          20.6883,
+          77.8489
+        ],
+        [
+          20.5467,
+          77.4156
+        ],
+        [
+          20.3708,
+          76.8322
+        ],
+        [
+          19.6058,
+          74.5494
+        ],
+        [
+          19.0864,
+          72.8742
+        ],
+        [
+          17.795,
+          70.5775
+        ],
+        [
+          17.1928,
+          69.5497
+        ],
+        [
+          16.2678,
+          67.9417
+        ],
+        [
+          15.5844,
+          66.8336
+        ],
+        [
+          14.5883,
+          65.1933
+        ],
+        [
+          13.5947,
+          63.5986
+        ],
+        [
+          11.3033,
+          60.0
+        ]
+      ],
+      "source_note": "MEPAT-Mumbai 152 NM 2000 ft"
+    },
+    {
+      "airway": "B459",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 12,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "BBB",
+          "latitude": 19.0864,
+          "longitude": 72.8742,
+          "coordinate_source": "navaid"
+        },
+        {
+          "sequence": 2,
+          "fix": "GUNDI",
+          "latitude": 17.3603,
+          "longitude": 71.4933,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "NINOB",
+          "latitude": 16.5261,
+          "longitude": 70.8331,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 4,
+          "fix": "NITIX",
+          "latitude": 15.1178,
+          "longitude": 69.7497,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 5,
+          "fix": "NIVUD",
+          "latitude": 14.0847,
+          "longitude": 68.9833,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 6,
+          "fix": "APUNA",
+          "latitude": 12.8097,
+          "longitude": 68.0167,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 7,
+          "fix": "GOLEM",
+          "latitude": 11.9608,
+          "longitude": 67.3703,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 8,
+          "fix": "UGPEG",
+          "latitude": 9.5142,
+          "longitude": 65.5764,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 9,
+          "fix": "AREKO",
+          "latitude": 6.9289,
+          "longitude": 63.7147,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 10,
+          "fix": "ATEMA",
+          "latitude": 5.0019,
+          "longitude": 62.3447,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 11,
+          "fix": "MOXUM",
+          "latitude": 4.3478,
+          "longitude": 61.8564,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 12,
+          "fix": "CLAVA",
+          "latitude": 1.77,
+          "longitude": 60.0,
+          "coordinate_source": "waypoint"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          19.0864,
+          72.8742
+        ],
+        [
+          17.3603,
+          71.4933
+        ],
+        [
+          16.5261,
+          70.8331
+        ],
+        [
+          15.1178,
+          69.7497
+        ],
+        [
+          14.0847,
+          68.9833
+        ],
+        [
+          12.8097,
+          68.0167
+        ],
+        [
+          11.9608,
+          67.3703
+        ],
+        [
+          9.5142,
+          65.5764
+        ],
+        [
+          6.9289,
+          63.7147
+        ],
+        [
+          5.0019,
+          62.3447
+        ],
+        [
+          4.3478,
+          61.8564
+        ],
+        [
+          1.77,
+          60.0
+        ]
+      ],
+      "source_note": "GUNDI-Mumbai 130 NM 3200 ft"
+    },
+    {
+      "airway": "A474",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 15,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "BODAR",
+          "latitude": 22.6053,
+          "longitude": 74.2214,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "AKTIV",
+          "latitude": 20.2481,
+          "longitude": 73.2583,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "BBB",
+          "latitude": 19.0864,
+          "longitude": 72.8742,
+          "coordinate_source": "navaid"
+        },
+        {
+          "sequence": 4,
+          "fix": "ERVIS",
+          "latitude": 17.0911,
+          "longitude": 72.0539,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 5,
+          "fix": "OPIRA",
+          "latitude": 16.1011,
+          "longitude": 71.6494,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 6,
+          "fix": "OSIRI",
+          "latitude": 14.3514,
+          "longitude": 70.9497,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 7,
+          "fix": "OTABI",
+          "latitude": 13.0514,
+          "longitude": 70.4497,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 8,
+          "fix": "GOKUM",
+          "latitude": 12.3403,
+          "longitude": 70.1681,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 9,
+          "fix": "ODOLI",
+          "latitude": 11.6181,
+          "longitude": 69.8831,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 10,
+          "fix": "ESMIT",
+          "latitude": 9.7339,
+          "longitude": 69.1722,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 11,
+          "fix": "POPET",
+          "latitude": 7.2286,
+          "longitude": 68.2267,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 12,
+          "fix": "ENBAD",
+          "latitude": 5.2986,
+          "longitude": 67.565,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 13,
+          "fix": "RIBTO",
+          "latitude": 2.8925,
+          "longitude": 66.6147,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 14,
+          "fix": "GOSGU",
+          "latitude": 0.0022,
+          "longitude": 65.5486,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 15,
+          "fix": "MURUS",
+          "latitude": -6.0,
+          "longitude": 63.3283,
+          "coordinate_source": "waypoint"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          22.6053,
+          74.2214
+        ],
+        [
+          20.2481,
+          73.2583
+        ],
+        [
+          19.0864,
+          72.8742
+        ],
+        [
+          17.0911,
+          72.0539
+        ],
+        [
+          16.1011,
+          71.6494
+        ],
+        [
+          14.3514,
+          70.9497
+        ],
+        [
+          13.0514,
+          70.4497
+        ],
+        [
+          12.3403,
+          70.1681
+        ],
+        [
+          11.6181,
+          69.8831
+        ],
+        [
+          9.7339,
+          69.1722
+        ],
+        [
+          7.2286,
+          68.2267
+        ],
+        [
+          5.2986,
+          67.565
+        ],
+        [
+          2.8925,
+          66.6147
+        ],
+        [
+          0.0022,
+          65.5486
+        ],
+        [
+          -6.0,
+          63.3283
+        ]
+      ],
+      "source_note": "ERVIS-Mumbai 128 NM 3800 ft"
+    },
+    {
+      "airway": "W28",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 3,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "DOGAP",
+          "latitude": 18.8092,
+          "longitude": 73.4167,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "LUKTI",
+          "latitude": 18.2417,
+          "longitude": 74.7008,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "GODEP",
+          "latitude": 17.6744,
+          "longitude": 75.9989,
+          "coordinate_source": "waypoint"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          18.8092,
+          73.4167
+        ],
+        [
+          18.2417,
+          74.7008
+        ],
+        [
+          17.6744,
+          75.9989
+        ]
+      ],
+      "source_note": ""
+    },
+    {
+      "airway": "Q19",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 7,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "TATIP",
+          "latitude": 21.6814,
+          "longitude": 80.5497,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "NITAG",
+          "latitude": 21.5961,
+          "longitude": 80.2583,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "ATMUV",
+          "latitude": 21.1831,
+          "longitude": 78.7356,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 4,
+          "fix": "KAMLO",
+          "latitude": 20.9192,
+          "longitude": 77.8008,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 5,
+          "fix": "PAPVO",
+          "latitude": 20.8531,
+          "longitude": 77.5586,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 6,
+          "fix": "GIVEK",
+          "latitude": 20.4297,
+          "longitude": 76.0,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 7,
+          "fix": "NONEN",
+          "latitude": 20.2958,
+          "longitude": 75.495,
+          "coordinate_source": "waypoint"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          21.6814,
+          80.5497
+        ],
+        [
+          21.5961,
+          80.2583
+        ],
+        [
+          21.1831,
+          78.7356
+        ],
+        [
+          20.9192,
+          77.8008
+        ],
+        [
+          20.8531,
+          77.5586
+        ],
+        [
+          20.4297,
+          76.0
+        ],
+        [
+          20.2958,
+          75.495
+        ]
+      ],
+      "source_note": ""
+    },
+    {
+      "airway": "M368",
+      "waypoint_sequence_ordered": false,
+      "sequence_status": "missing_from_provided_source",
+      "waypoint_count": 0,
+      "waypoints": [],
+      "geometry_coordinates_lat_lon": [],
+      "source_note": "Placeholder only. M368 was not present in the supplied Mumbai FIR airway source. No waypoint sequence or coordinates have been inferred. It is not navigable or renderable until verified geometry is supplied."
+    },
+    {
+      "airway": "L505",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 4,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "EXOLU",
+          "latitude": 20.2139,
+          "longitude": 71.5694,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "KAMOL",
+          "latitude": 19.6342,
+          "longitude": 73.6658,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "OPAKA",
+          "latitude": 19.6058,
+          "longitude": 74.5494,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 4,
+          "fix": "MELAX",
+          "latitude": 19.4986,
+          "longitude": 75.6325,
+          "coordinate_source": "waypoint"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          20.2139,
+          71.5694
+        ],
+        [
+          19.6342,
+          73.6658
+        ],
+        [
+          19.6058,
+          74.5494
+        ],
+        [
+          19.4986,
+          75.6325
+        ]
+      ],
+      "source_note": ""
+    },
+    {
+      "airway": "Q29",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 4,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "MELAX",
+          "latitude": 19.4986,
+          "longitude": 75.6325,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "IDPEM",
+          "latitude": 19.8919,
+          "longitude": 77.0536,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "VIGAB",
+          "latitude": 20.1889,
+          "longitude": 78.1261,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 4,
+          "fix": "RUXAL",
+          "latitude": 20.8872,
+          "longitude": 80.6492,
+          "coordinate_source": "waypoint"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          19.4986,
+          75.6325
+        ],
+        [
+          19.8919,
+          77.0536
+        ],
+        [
+          20.1889,
+          78.1261
+        ],
+        [
+          20.8872,
+          80.6492
+        ]
+      ],
+      "source_note": ""
+    },
+    {
+      "airway": "Z1",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 5,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "ISRIS",
+          "latitude": 20.7581,
+          "longitude": 72.9464,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "DOSTO",
+          "latitude": 21.1842,
+          "longitude": 72.9619,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "APANO",
+          "latitude": 21.5839,
+          "longitude": 72.9828,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 4,
+          "fix": "UGISO",
+          "latitude": 24.3583,
+          "longitude": 73.6858,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 5,
+          "fix": "ATLUN",
+          "latitude": 24.7844,
+          "longitude": 73.7833,
+          "coordinate_source": "waypoint"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          20.7581,
+          72.9464
+        ],
+        [
+          21.1842,
+          72.9619
+        ],
+        [
+          21.5839,
+          72.9828
+        ],
+        [
+          24.3583,
+          73.6858
+        ],
+        [
+          24.7844,
+          73.7833
+        ]
+      ],
+      "source_note": ""
+    },
+    {
+      "airway": "G208",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 7,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "AGELA",
+          "latitude": 16.6067,
+          "longitude": 75.4658,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "AVKOR",
+          "latitude": 18.0344,
+          "longitude": 73.9658,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "ISRIS",
+          "latitude": 20.7581,
+          "longitude": 72.9464,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 4,
+          "fix": "DOSTO",
+          "latitude": 21.1842,
+          "longitude": 72.9619,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 5,
+          "fix": "APANO",
+          "latitude": 21.5839,
+          "longitude": 72.9828,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 6,
+          "fix": "SASRO",
+          "latitude": 24.0714,
+          "longitude": 70.9997,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 7,
+          "fix": "PARTY",
+          "latitude": 24.2439,
+          "longitude": 70.8664,
+          "coordinate_source": "waypoint"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          16.6067,
+          75.4658
+        ],
+        [
+          18.0344,
+          73.9658
+        ],
+        [
+          20.7581,
+          72.9464
+        ],
+        [
+          21.1842,
+          72.9619
+        ],
+        [
+          21.5839,
+          72.9828
+        ],
+        [
+          24.0714,
+          70.9997
+        ],
+        [
+          24.2439,
+          70.8664
+        ]
+      ],
+      "source_note": ""
+    },
+    {
+      "airway": "Q1",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 5,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "ISRIS",
+          "latitude": 20.7581,
+          "longitude": 72.9464,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "DOSTO",
+          "latitude": 21.1842,
+          "longitude": 72.9619,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "EGUGU",
+          "latitude": 22.7917,
+          "longitude": 73.5881,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 4,
+          "fix": "GOMTI",
+          "latitude": 24.0286,
+          "longitude": 74.0806,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 5,
+          "fix": "INTIX",
+          "latitude": 24.2175,
+          "longitude": 74.1564,
+          "coordinate_source": "waypoint"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          20.7581,
+          72.9464
+        ],
+        [
+          21.1842,
+          72.9619
+        ],
+        [
+          22.7917,
+          73.5881
+        ],
+        [
+          24.0286,
+          74.0806
+        ],
+        [
+          24.2175,
+          74.1564
+        ]
+      ],
+      "source_note": "100 NM 5300 ft north of Mumbai (chart label)"
+    },
+    {
+      "airway": "W61",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 4,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "BETKU",
+          "latitude": 20.4775,
+          "longitude": 72.0161,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "BUDGO",
+          "latitude": 20.9489,
+          "longitude": 71.7017,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 3,
+          "fix": "MEMOP",
+          "latitude": 21.6167,
+          "longitude": 71.2167,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 4,
+          "fix": "LIGPI",
+          "latitude": 22.3125,
+          "longitude": 70.7778,
+          "coordinate_source": "waypoint"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          20.4775,
+          72.0161
+        ],
+        [
+          20.9489,
+          71.7017
+        ],
+        [
+          21.6167,
+          71.2167
+        ],
+        [
+          22.3125,
+          70.7778
+        ]
+      ],
+      "source_note": ""
+    },
+    {
+      "airway": "W14",
+      "waypoint_sequence_ordered": true,
+      "sequence_status": "ordered_in_source",
+      "waypoint_count": 2,
+      "waypoints": [
+        {
+          "sequence": 1,
+          "fix": "EXOLU",
+          "latitude": 20.2139,
+          "longitude": 71.5694,
+          "coordinate_source": "waypoint"
+        },
+        {
+          "sequence": 2,
+          "fix": "TAXUN",
+          "latitude": 21.3186,
+          "longitude": 70.2617,
+          "coordinate_source": "waypoint"
+        }
+      ],
+      "geometry_coordinates_lat_lon": [
+        [
+          20.2139,
+          71.5694
+        ],
+        [
+          21.3186,
+          70.2617
+        ]
+      ],
+      "source_note": ""
+    }
+  ],
+  "airway_connectivity": {
+    "connection_count": 2,
+    "connections": [
+      {
+        "from_airway": "M368",
+        "to_airway": "L505",
+        "shared_fixes": [],
+        "connection_status": "declared_but_unverified_geometry",
+        "source_note": "User-specified relationship M368 → L505. M368 is absent from the supplied source, so its transition fix and geometry are unknown. Do not create a traversable connection until verified."
+      },
+      {
+        "from_airway": "L505",
+        "to_airway": "Q29",
+        "shared_fixes": [
+          "MELAX"
+        ],
+        "connection_status": "verified_shared_fix",
+        "transition_fix": "MELAX",
+        "source_note": "L505 terminates at MELAX and Q29 begins at MELAX in the supplied ordered airway records."
+      }
+    ]
+  }
+}

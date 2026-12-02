@@ -68,20 +68,18 @@ class TrafficScheduler:
                 departure_time
             )
 
-        self.next_departure_release = now + self.random.randint(5, 35)
+        self.next_departure_release = None
 
     def get_due_departures(
         self,
         active_aircraft_count=0,
         active_capacity=12,
         release_gap_range=None,
+        current_time=None,
     ):
 
-        now = time.time()
+        now = time.time() if current_time is None else float(current_time)
 
-        if now < self.next_departure_release:
-            self.last_departure_status = "release_interval"
-            return []
         if (active_aircraft_count >= active_capacity
                 or active_aircraft_count >= self.MAX_ACTIVE_AIRCRAFT):
             self.last_departure_status = "traffic_capacity"
@@ -97,21 +95,12 @@ class TrafficScheduler:
 
             return []
 
-        departures.sort(
-            key=lambda aircraft: (
-                aircraft["departure_time"]
-                if aircraft["departure_time"] is not None
-                else 0
-            )
-        )
-
-        aircraft = departures[0]
-
-        gap_range = release_gap_range or (self.MIN_DEPARTURE_GAP, self.MAX_DEPARTURE_GAP)
-        self.next_departure_release = now + self.random.randint(*map(int, gap_range))
-        self.last_departure_status = "released_to_engine"
-
-        return [aircraft]
+        departures.sort(key=lambda aircraft: (
+            aircraft["departure_time"] if aircraft["departure_time"] is not None else 0,
+            aircraft["callsign"],
+        ))
+        self.last_departure_status = "released_to_queue"
+        return departures
 
     def aircraft_landed(
         self,

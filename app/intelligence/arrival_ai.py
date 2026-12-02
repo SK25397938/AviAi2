@@ -1,3 +1,10 @@
+import json
+import math
+
+from app.config.separation import MIN_HORIZONTAL_SEPARATION_NM
+from app.intelligence.aircraft_state import ActiveClearance
+from app.intelligence.mistral.controller import groq_controller
+from app.simulation.physics import CLIMB_RATE_FPM, star_descent_limit
 from app.intelligence.descent_manager import DescentManager
 from app.intelligence.speed_manager import SpeedManager
 from app.intelligence.instruction_manager import instruction_manager
@@ -5,12 +12,109 @@ from app.intelligence.instruction_manager import instruction_manager
 
 class ArrivalAI:
 
-    def __init__(self):
+    CROSSING_BANDS_FT = {
+        "UKETU": (12000, 18000), "DOBVU": (15000, 18000),
+        "VELKO": (12000, 18000), "AKTOD": (16000, 18000),
+    }
+
+    def __init__(self, instructions=instruction_manager, traffic=tuple):
+        self.instructions = instructions
+        self.traffic = traffic
 
         self.descent = DescentManager()
 
         self.speed = SpeedManager()
 
+    def release_crossing(self, aircraft, holding):
+        leg = getattr(aircraft, "_crossing_leg", None)
+        if leg is None:
+            return
+        current = (getattr(aircraft, "arrival_route_id", None), aircraft.route_index,
+                   aircraft.target_node)
+        if (leg == current and not holding and aircraft.phase == "ARRIVAL"
+                and aircraft.state != "HOLDING"):
+            return
+        groq_controller.cancel_operational_decision(aircraft._crossing_request)
+        aircraft._crossing_leg = None
+        aircraft.crossing_clearance = None
+        if aircraft.active_clearance.event == "STAR_CROSSING":
+            aircraft.complete_clearance()
+
+    def crossing_altitude(self, aircraft, route_profiles, distance_nm):
+        """Called only on the active, non-holding STAR leg after guidance validation."""
+        fix = aircraft.target_node
+        if fix not in self.CROSSING_BANDS_FT:
+            return None
+        profile = route_profiles[fix]
+        leg = (aircraft.arrival_route_id, aircraft.route_index, fix)
+        if getattr(aircraft, "_crossing_leg", None) != leg:
+            aircraft._crossing_leg = leg
+            aircraft._crossing_request = object()  # unique to this visit, including after a hold
+        low, high = self.CROSSING_BANDS_FT[fix]
+        restriction = profile.get("altitude")
+        if isinstance(restriction, dict):
+            kind, feet = restriction.get("type", "AT"), restriction.get("feet")
+        else:
+            kind, feet = "AT", restriction
+        if feet is not None:
+            if kind in {"AT", "AT_OR_ABOVE"}:
+                low = max(low, feet)
+            if kind in {"AT", "AT_OR_BELOW"}:
+                high = min(high, feet)
+        if low > high:
+            self.instructions.issue(aircraft, "Arrival",
+                f"Cross {fix} per published {kind} {feet:g} feet. Project band conflicts.")
+            return None
+        issued = getattr(aircraft, "crossing_clearance", None)
+        if issued and issued["fix"] == fix and low <= issued["altitude_ft"] <= high:
+            return issued["altitude_ft"]
+
+        speed = max(1, aircraft.speed_kts)
+        minutes = distance_nm * 60 / speed
+        descent_limit = star_descent_limit(aircraft)
+        levels = range(math.ceil(low / 1000) * 1000, math.floor(high) + 1, 1000)
+        choices = {str(level): level for level in levels
+                   if -descent_limit * minutes <= level - aircraft.altitude_ft <= CLIMB_RATE_FPM * minutes}
+        traffic = []
+        for other in self.traffic():
+            if other is aircraft or other.on_ground:
+                continue
+            separation = math.hypot((other.lat - aircraft.lat) * 60,
+                (other.lon - aircraft.lon) * 60 * math.cos(math.radians(aircraft.lat)))
+            if other.target_node == fix or separation < MIN_HORIZONTAL_SEPARATION_NM:
+                traffic.append({"callsign": other.callsign, "target_fix": other.target_node,
+                    "altitude_ft": other.altitude_ft, "target_ft": other.target_altitude_ft,
+                    "groundspeed_kt": other.speed_kts, "distance_from_aircraft_nm": round(separation, 1)})
+                if (other.target_node == fix and other.target_altitude_ft is not None
+                        and separation < MIN_HORIZONTAL_SEPARATION_NM):
+                    choices = {key: value for key, value in choices.items()
+                               if abs(value - other.target_altitude_ft) >= 1000}
+        if not choices:
+            return None
+        snapshot = {"leg": leg, "allowed": tuple(choices),
+                    "traffic": tuple(sorted(t["callsign"] for t in traffic)),
+                    "latitude": aircraft.lat, "longitude": aircraft.lon}
+        context = {"route": aircraft.route, "fix": fix, "type": aircraft.aircraft_type,
+                   "altitude_ft": aircraft.altitude_ft, "groundspeed_kt": speed,
+                   "remaining_nm": distance_nm, "descent_limit_fpm": descent_limit,
+                   "climb_limit_fpm": CLIMB_RATE_FPM, "profile": profile, "traffic": traffic,
+                   "downstream_profiles": [route_profiles.get(name) for name in
+                                           aircraft.route[aircraft.route_index + 1:]]}
+        prompt = ("Act as Arrival ATC. Select a reachable crossing altitude in feet for this "
+                  "STAR leg considering the profile and traffic. Return JSON with string "
+                  f"fields choice and reason. Allowed choices: {list(choices)}. {json.dumps(context)}")
+        decision = groq_controller.operational_choice(
+            aircraft._crossing_request, prompt, choices, snapshot, None)
+        level = choices.get(decision["choice"])
+        if decision.get("source") != "Groq" or level is None:
+            return None
+        message = f"Cross {fix} at FL{level // 100}."
+        self.instructions.issue(aircraft, "Arrival", message)
+        aircraft.assign_clearance(ActiveClearance(event="STAR_CROSSING", controller="Arrival",
+                                                  instruction=message, altitude_ft=level))
+        aircraft.crossing_clearance = {"fix": fix, "altitude_ft": level,
+                                      "controller": "Arrival", "reason": decision["reason"]}
+        return level
 
     def determine_phase(
         self,
@@ -92,7 +196,7 @@ class ArrivalAI:
 
         if aircraft.last_instruction == "":
 
-            instruction_manager.issue(
+            self.instructions.issue(
 
                 aircraft,
 

@@ -24,12 +24,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:2px;backgroun
 .sh-dot{width:7px;height:7px;border-radius:50%;background:var(--safe);position:relative;flex-shrink:0}
 .sh-dot::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--safe);animation:hdp 2.4s ease-out infinite}
 @keyframes hdp{0%{transform:scale(1);opacity:.55}100%{transform:scale(2.4);opacity:0}}
-.sh-clock{font-family:var(--font-mono);font-size:13px;font-weight:500;color:var(--accent);letter-spacing:1px;flex-shrink:0;min-width:68px;text-align:center}
 .sh-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
-.speed-btn{font-family:var(--font-mono);font-size:10px;font-weight:500;padding:4px 10px;border:1px solid var(--border);background:transparent;color:var(--muted);border-radius:2px;cursor:pointer;transition:all .15s;letter-spacing:.8px}
-.speed-btn:hover{border-color:var(--accent);color:var(--accent)}
-.speed-btn--active{background:var(--accent);color:var(--bg);border-color:var(--accent)}
-.speed-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pp-btn{font-family:var(--font-mono);font-size:10px;font-weight:500;padding:4px 10px;border:1px solid var(--border);background:transparent;color:var(--fg);border-radius:2px;cursor:pointer;transition:all .15s;letter-spacing:.8px}
 .pp-btn:hover{border-color:var(--accent);color:var(--accent)}
 .pp-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -61,10 +56,6 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:2px;backgroun
 .traffic-panel--collapsed{transform:translateX(264px)}
 .traffic-panel .ptoggle{position:absolute;left:-29px;top:8px;z-index:201;border-right:none;border-radius:2px 0 0 2px}
 .traffic-panel--collapsed .ptoggle svg{transform:rotate(180deg)}
-.dlog{left:0;right:0;bottom:0;height:170px;border-bottom:none;border-left:none;border-right:none}
-.dlog--collapsed{transform:translateY(170px)}
-.dlog .ptoggle{position:absolute;right:10px;top:-29px;z-index:201;border-bottom:none;border-radius:2px 2px 0 0}
-.dlog--collapsed .ptoggle svg{transform:rotate(180deg)}
 .sec{padding:10px 14px;border-bottom:1px solid var(--border)}
 .sec:last-child{border-bottom:none}
 .sec__label{font-family:var(--font-mono);font-size:8px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin-bottom:8px}
@@ -73,13 +64,6 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:2px;backgroun
 .sec__val{font-family:var(--font-mono);font-size:11px;color:var(--fg);font-weight:500}
 .sec__val--accent{color:var(--accent)}
 .sec__val--safe{color:var(--safe)}
-.safety-command-log{margin-top:7px;border-top:1px solid var(--border);max-height:min(44vh,320px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--border-light) var(--surface)}
-.safety-command-log::-webkit-scrollbar{width:4px}
-.safety-command-log::-webkit-scrollbar-track{background:var(--surface)}
-.safety-command-log::-webkit-scrollbar-thumb{background:var(--border-light);border-radius:2px}
-.safety-command{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font:10px/1.45 var(--font-mono);color:var(--fg)}
-.safety-command:last-child{border-bottom:none}
-.safety-command__time{flex-shrink:0;color:var(--muted)}
 .ai-row{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:11px}
 .ai-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
 .ai-dot--active{background:var(--safe);box-shadow:0 0 4px var(--safe)}
@@ -143,10 +127,6 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:2px;backgroun
 .log-src--safety{color:var(--danger)}
 .log-src--human{color:var(--fg)}
 .log-text{color:var(--fg);font-size:11px;line-height:1.5;padding-top:1px}
-.arrival-live{border-bottom:1px solid var(--border);padding:4px 14px;color:var(--fg);font-size:11px}
-.arrival-live summary{cursor:pointer;font-family:var(--font-mono);font-weight:600;list-style-position:inside}
-.arrival-live__detail{padding:5px 0 2px 18px;color:var(--muted);line-height:1.6}
-.decision-log-mode{font-family:var(--font-mono);font-size:9px;letter-spacing:.5px;padding:4px 6px;border:1px solid var(--border);border-radius:2px;background:var(--surface);color:var(--fg);cursor:pointer}
 .conflict-alert{position:absolute;top:56px;left:50%;transform:translateX(-50%) translateY(-120%);width:420px;max-width:calc(100vw - 20px);background:var(--surface);border:1px solid var(--danger);border-top:3px solid var(--danger);z-index:350;transition:transform .3s ease;overflow:hidden}
 .conflict-alert--visible{transform:translateX(-50%) translateY(0)}
 .ca-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 8px;border-bottom:1px solid var(--danger-dim)}
@@ -198,11 +178,10 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:2px;backgroun
 .maplibregl-ctrl-attrib a{color:var(--accent)!important}
 @media(max-width:1200px){.sh-apt{display:none}.sh-center{gap:10px}}
 @media(max-width:900px){.ops-panel{width:200px}.ops-panel--collapsed{transform:translateX(-200px)}.traffic-panel{width:230px}.traffic-panel--collapsed{transform:translateX(230px)}.sh-sub{display:none}}
-@media(max-width:700px){.ops-panel,.traffic-panel{display:none}.dlog{height:140px}.dlog--collapsed{transform:translateY(140px)}.conflict-alert{width:calc(100vw - 20px)}.atc-input-panel{width:calc(100vw - 20px)}}
+@media(max-width:700px){.ops-panel,.traffic-panel{display:none}.conflict-alert{width:calc(100vw - 20px)}.atc-input-panel{width:calc(100vw - 20px)}}
 @media(prefers-reduced-motion:reduce){.sh-dot::after{animation:none}.ov-panel{transition:none}.conflict-alert{transition:none}.atc-input-panel{transition:none}.inspector-module--active{animation:none}}
 .semantic-edit #opsPanel{display:none}
 .semantic-edit #trafficPanel{display:none}
-.semantic-edit #decisionLog{display:none}
 .semantic-edit #simMap{position:absolute;top:48px;left:0;right:0;bottom:0}
 .top-btn{font-family:var(--font-mono);font-size:9px;letter-spacing:.8px;padding:4px 10px;border:1px solid var(--border);background:transparent;color:var(--muted);border-radius:2px;cursor:pointer;transition:all .15s;text-transform:uppercase}
 .top-btn:hover{border-color:var(--accent);color:var(--accent)}
@@ -210,6 +189,15 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:2px;backgroun
 #holdingModeBtn{font-family:var(--font-mono);font-size:9px;letter-spacing:.8px;padding:4px 10px;border:1px solid var(--border);background:transparent;color:var(--muted);border-radius:2px;cursor:pointer;transition:all .15s;text-transform:uppercase}
 #holdingModeBtn:hover{border-color:var(--danger);color:var(--danger)}
 #holdingModeBtn.holding-active{background:var(--danger);color:#fff;border-color:var(--danger)}
+.departure-queue{margin-top:8px;font-size:10px;color:var(--muted)}
+.departure-queue-title{padding:5px 0;border-top:1px solid var(--border);font-family:var(--font-mono);letter-spacing:.5px}
+.departure-queue-item{display:flex;flex-direction:column;gap:2px;padding:5px 6px;border-left:2px solid var(--border)}
+.departure-queue-item.is-next{border-left-color:var(--accent);color:var(--text);background:rgba(255,255,255,.035)}
+.departure-queue-empty{padding:5px 0}
+.departure-form{padding:8px;margin:6px 0;background:var(--panel);border:1px solid var(--border);font-size:10px}
+.departure-form label{display:flex;justify-content:space-between;gap:8px;padding:4px 0}
+.departure-form select{max-width:65%;background:var(--bg);color:var(--text);border:1px solid var(--border)}
+.departure-form button{margin:6px 4px 0 0}
 </style>
 </head>
 <body>
@@ -220,6 +208,8 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:2px;backgroun
 <span class="sh-sub">Autonomous ATC Simulation</span>
 </div>
 <div class="sh-right">
+<a class="btn btn--ghost btn--sm" href="commands.html">ATC COMMANDS</a>
+<a class="btn btn--ghost btn--sm" href="decesionlog.html">DECISION LOG</a>
 <button class="pp-btn" id="ppBtn" onclick="togglePause()">&#9208;</button>
 <button class="btn btn--ghost btn--sm" onclick="toggleAtcInput()">ATC INPUT</button>
 <details class="layer-menu" id="layerMenu">
@@ -227,11 +217,16 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:2px;backgroun
 <div class="layer-ctrl" id="layerCtrl" aria-label="Map layers">
 <div class="lc-item"><label><input type="checkbox" checked data-layer="aircraft" onchange="toggleLayer(this)"> Aircraft</label></div>
 <div class="lc-item"><label><input type="checkbox" checked data-layer="labels" onchange="toggleLayer(this)"> Aircraft Labels</label></div>
+<div class="lc-item"><label><input type="checkbox" checked data-layer="waypointNames" onchange="toggleLayer(this)"> Waypoint Names</label></div>
 <div class="lc-item"><label><input type="checkbox" checked data-layer="runways" onchange="toggleLayer(this)"> Runways</label></div>
 <div class="lc-item"><label><input type="checkbox" checked data-layer="taxiways" onchange="toggleLayer(this)"> Taxiways</label></div>
 <div class="lc-item"><label><input type="checkbox" checked data-layer="aprons" onchange="toggleLayer(this)"> Aprons</label></div>
 <div class="lc-item"><label><input type="checkbox" checked data-layer="gates" onchange="toggleLayer(this)"> Gates</label></div>
 <div class="lc-item"><label><input type="checkbox" checked data-layer="holdpts" onchange="toggleLayer(this)"> Holding Points</label></div>
+<div class="lc-item"><label><input type="checkbox" checked data-layer="mumbaiFIR" onchange="toggleLayer(this)"> Mumbai FIR Boundary</label></div>
+<div class="lc-item"><label><input type="checkbox" checked data-layer="airwayNetwork" onchange="toggleLayer(this)"> Airway Network</label></div>
+<div class="lc-item"><label><input type="checkbox" checked data-layer="airwayWaypoints" onchange="toggleLayer(this)"> Airway Waypoints</label></div>
+<div class="lc-item"><label><input type="checkbox" data-layer="airwayConflicts" onchange="toggleLayer(this)"> Unresolved Airway Conflicts</label></div>
 <div class="lc-item"><label><input type="checkbox" data-layer="weather" onchange="toggleLayer(this)"> Weather</label></div>
 <div class="lc-item"><label><input type="checkbox" data-layer="conflictzones" onchange="toggleLayer(this)"> Conflict Zones</label></div>
 </div>
@@ -241,6 +236,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:2px;backgroun
 <div class="layer-ctrl nav-ctrl" aria-label="Map navigation views">
 <button class="btn btn--sm" type="button" onclick="setView('airport');document.getElementById('navMenu').open=false">Airport View</button>
 <button class="btn btn--sm" type="button" onclick="setView('60nm');document.getElementById('navMenu').open=false">60 NM View</button>
+<button class="btn btn--sm" type="button" onclick="setView('fir');document.getElementById('navMenu').open=false">FIR View</button>
 </div>
 </details>
 <a href="/" class="btn btn--sm">Operations</a>
@@ -281,7 +277,13 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:2px;backgroun
 <div class="sec">
 <div class="sec__label">Traffic</div>
 <div class="sec__row"><span class="sec__key">Arrivals</span><span class="sec__val" id="opArr">Loading...</span></div>
-<div class="sec__row"><span class="sec__key">Departures</span><span class="sec__val" id="opDep">Loading...</span></div>
+<div class="sec__row"><span class="sec__key">Departures</span><span class="sec__val"><span id="opDep">Loading...</span> <button id="addDepartureBtn" type="button" onclick="openDepartureForm()" title="Add departure" style="display:none">+</button></span></div>
+<div id="departureQueue" class="departure-queue"></div>
+<div id="departureForm" class="departure-form" hidden>
+  <label>Aircraft type<select id="departureAircraftType"></select></label>
+  <label>Departure route / SID<select id="departureRoute"></select></label>
+  <div><button type="button" onclick="submitDeparture()">Add to queue</button><button type="button" onclick="closeDepartureForm()">Cancel</button></div>
+</div>
 <div class="sec__row"><span class="sec__key">Ground Aircraft</span><span class="sec__val" id="opGnd">Loading...</span></div>
 <div class="sec__row"><span class="sec__key">Holding Aircraft</span><span class="sec__val" id="opHold">Loading...</span></div>
 </div>
@@ -409,8 +411,7 @@ Apply Weather
 <div class="inspector-module" id="inspSafety">
 <div class="sec">
 <div class="sec__label">Safety Supervisor</div>
-<div class="sec__key" style="margin-top:8px">Latest AI Guidance</div>
-<div class="safety-command-log" id="opSafetyActions" aria-live="polite"><div class="safety-command">Waiting for aircraft guidance...</div></div>
+<div class="sec__row"><span class="sec__key">Decision feed</span><a class="sec__val" href="decesionlog.html">Open Decision Log</a></div>
 </div>
 </div>
 </div>
@@ -419,17 +420,6 @@ Apply Weather
 <button class="ptoggle" onclick="togglePanel('trafficPanel')" aria-label="Toggle traffic panel"><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M3 1l5 4-5 4z"/></svg></button>
 <div class="ov-panel__body" id="trafficBody"></div>
 </aside>
-<div id="decisionLog" class="ov-panel dlog" role="log" aria-label="AI decision log">
-<button class="ptoggle" onclick="togglePanel('decisionLog')" aria-label="Toggle decision log"><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M1 3l4 5 4-5z"/></svg></button>
-<div class="ov-panel__head">
-<span class="ov-panel__title">AI ATC Decision Log</span>
-<select id="decisionLogMode" class="decision-log-mode" aria-label="Decision log view" onchange="renderDecisionLog()">
-<option value="ATC DECISIONS" selected>ATC DECISIONS</option>
-<option value="AIRCRAFT">AIRCRAFT</option>
-</select>
-</div>
-<div class="ov-panel__body" id="logBody"></div>
-</div>
 <div id="conflictAlert" class="conflict-alert" role="alert">
 <div class="ca-head">
 <span class="ca-title">Conflict Alert</span>
@@ -463,14 +453,43 @@ Apply Weather
 <script src="/static/js/runway_renderer.js"></script>
 <script>
 const VABB=[72.8656,19.0896];
+// Initial project dataset in [latitude, longitude] order; replace with verified official geometry when available.
+const MUMBAI_FIR_BOUNDARY = [
+  [19.8, 60.0],
+  [23.5, 64.5],
+  [23.5, 68.3833],
+  [23.6667, 68.1667],
+  [25.0, 70.9167],
+  [25.0003, 79.0819],
+  [23.1803, 80.0594],
+  [22.4806, 80.3544],
+  [21.5025, 80.5936],
+  [18.7167, 82.0],
+  [19.7167, 77.1667],
+  [19.3167, 76.0],
+  [18.0, 76.0],
+  [16.6667, 76.0],
+  [16.6, 75.4667],
+  [16.4333, 74.1833],
+  [16.3667, 73.5667],
+  [16.2833, 73.0],
+  [15.0, 73.5833],
+  [15.0, 72.0],
+  [7.5, 72.0],
+  [7.5, 70.0],
+  [3.0833, 70.0],
+  [0.0, 68.0],
+  [-6.0, 68.0],
+  [-6.0, 60.0],
+  [19.8, 60.0]
+];
 let acData=[];
 let airportGraph=null;
 let approachWaypoints=[];
 let startNode=null;
 let endNode=null;
 let selectedRoute=null;
-let simRunning=true,simSpeed=1,selectedCs=null,lastFrame=performance.now();
-let simTime=14*3600+30*60;
+let simRunning=true,selectedCs=null,lastFrame=performance.now();
 let map,markers={},atcOpen=false;
 let guidanceFeatures = {};
 let graphNodeById=new Map(),approachWaypointById=new Map();
@@ -509,7 +528,7 @@ const AIRCRAFT_HISTORY_LIMIT=1200;
 const aircraftPathHistory=Object.create(null);
 let atisExpanded=false;
 let atisMessage="";
-let layers={aircraft:true,labels:true,runways:true,taxiways:true,aprons:true,gates:true,holdpts:true,weather:false,conflictzones:false};
+let layers={aircraft:true,labels:true,waypointNames:true,runways:true,taxiways:true,aprons:true,gates:true,holdpts:true,mumbaiFIR:true,airwayNetwork:true,airwayWaypoints:true,airwayConflicts:false,weather:false,conflictzones:false};
 let semanticMode=false;
 let holdingMode=false;
 let configuredHoldingPatterns=[];
@@ -872,6 +891,20 @@ function initMap(){
   });
   map.addControl(new maplibregl.NavigationControl(),"top-left");
   map.on("load",async()=>{
+    const firRing=MUMBAI_FIR_BOUNDARY.map(function(point){return [point[1],point[0]];});
+    if(firRing.length && (firRing[0][0]!==firRing[firRing.length-1][0] || firRing[0][1]!==firRing[firRing.length-1][1])){
+      firRing.push(firRing[0].slice());
+    }
+    if(!map.getSource("mumbai-fir-boundary")){
+      map.addSource("mumbai-fir-boundary",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[firRing]}}});
+    }
+    if(!map.getLayer("mumbai-fir-boundary-fill")){
+      map.addLayer({id:"mumbai-fir-boundary-fill",type:"fill",source:"mumbai-fir-boundary",paint:{"fill-color":"#d4952a","fill-opacity":0.045}});
+    }
+    if(!map.getLayer("mumbai-fir-boundary-line")){
+      map.addLayer({id:"mumbai-fir-boundary-line",type:"line",source:"mumbai-fir-boundary",paint:{"line-color":"#e0a83e","line-width":2,"line-opacity":0.9}});
+    }
+    initializeMumbaiAirwayLayers();
     await loadAirport();
     await loadGraph();
     addAirportFeatures();
@@ -1146,8 +1179,8 @@ map.addLayer({
     await loadHoldingPatternGeometry();
 loadRouteVisualization();
 loadApproachVisualization();
+    await loadMumbaiFIRAirways();
     loadAircraft();
-    renderLog();
     requestAnimationFrame(tick);
   });
   map.on("click",()=>{selectAircraft(null);});
@@ -1155,6 +1188,90 @@ loadApproachVisualization();
 
 let airportData=null;
 let socket;
+
+function initializeMumbaiAirwayLayers(){
+  const empty={type:"FeatureCollection",features:[]};
+  if(!map.getSource("mumbai-fir-airways")) map.addSource("mumbai-fir-airways",{type:"geojson",data:empty});
+  if(!map.getSource("mumbai-fir-airway-waypoints")) map.addSource("mumbai-fir-airway-waypoints",{type:"geojson",data:empty});
+  if(!map.getSource("mumbai-fir-airway-conflicts")) map.addSource("mumbai-fir-airway-conflicts",{type:"geojson",data:empty});
+  if(!map.getLayer("mumbai-fir-airways-line")) map.addLayer({
+    id:"mumbai-fir-airways-line",type:"line",source:"mumbai-fir-airways",minzoom:3.5,
+    paint:{"line-color":"#54c7b5","line-width":["interpolate",["linear"],["zoom"],4,0.8,10,1.5,15,2],"line-opacity":0.58},
+    layout:{"line-cap":"round","line-join":"round"}
+  });
+  if(!map.getLayer("mumbai-fir-airways-labels")) map.addLayer({
+    id:"mumbai-fir-airways-labels",type:"symbol",source:"mumbai-fir-airways",minzoom:6.2,
+    layout:{"symbol-placement":"line-center","symbol-spacing":10000,"text-field":["get","airway_label"],"text-size":10,"text-max-angle":35,"text-padding":5,"text-allow-overlap":true},
+    paint:{"text-color":"#8de2d5","text-halo-color":"#17252a","text-halo-width":1.4}
+  });
+  if(!map.getLayer("mumbai-fir-airway-waypoints")) map.addLayer({
+    id:"mumbai-fir-airway-waypoints",type:"circle",source:"mumbai-fir-airway-waypoints",minzoom:4,
+    paint:{"circle-radius":["interpolate",["linear"],["zoom"],4,2,11,3.5,15,5],"circle-color":"#8de2d5","circle-stroke-color":"#18302f","circle-stroke-width":1.2}
+  });
+  if(!map.getLayer("mumbai-fir-airway-waypoint-labels")) map.addLayer({
+    id:"mumbai-fir-airway-waypoint-labels",type:"symbol",source:"mumbai-fir-airway-waypoints",minzoom:7.4,
+    layout:{"text-field":["get","name"],"text-size":10,"text-offset":[0,0.9],"text-anchor":"top","text-allow-overlap":false},
+    paint:{"text-color":"#b6f2e9","text-halo-color":"#152326","text-halo-width":1.5}
+  });
+  if(!map.getLayer("mumbai-fir-airway-conflict-points")) map.addLayer({
+    id:"mumbai-fir-airway-conflict-points",type:"circle",source:"mumbai-fir-airway-conflicts",minzoom:4,
+    paint:{"circle-radius":["interpolate",["linear"],["zoom"],4,4,11,7],"circle-color":"#ff4d5e","circle-stroke-color":"#fff1f2","circle-stroke-width":1.5}
+  });
+  if(!map.getLayer("mumbai-fir-airway-conflict-labels")) map.addLayer({
+    id:"mumbai-fir-airway-conflict-labels",type:"symbol",source:"mumbai-fir-airway-conflicts",minzoom:7,
+    layout:{"text-field":["concat","! ",["get","waypoint"]],"text-size":10,"text-offset":[0,1],"text-allow-overlap":false},
+    paint:{"text-color":"#ff9ba5","text-halo-color":"#26171a","text-halo-width":1.5}
+  });
+  if(map.__mumbaiAirwayHandlersBound) return;
+  map.__mumbaiAirwayHandlersBound=true;
+  map.on("click","mumbai-fir-airways-line",function(event){
+    const feature=event.features&&event.features[0];if(!feature)return;
+    const p=feature.properties;
+    const sequence=(p.waypoint_names||[]).join(' ? ');
+    const details='<div><b>'+escapeLogText(p.airway)+'</b>: '+escapeLogText(sequence)+
+      '<br><small>'+escapeLogText(p.sequence_status)+(p.source_note?' ? '+escapeLogText(p.source_note):'')+'</small></div>';
+    new maplibregl.Popup({closeButton:true,closeOnClick:true,offset:8}).setLngLat(event.lngLat)
+      .setHTML('<strong>Airway connection</strong>'+details).addTo(map);
+  });
+  map.on("click","mumbai-fir-airway-waypoints",function(event){
+    const feature=event.features&&event.features[0];if(!feature)return;
+    const coordinates=feature.geometry.coordinates;
+    new maplibregl.Popup({closeButton:true,closeOnClick:true,offset:8}).setLngLat(coordinates)
+      .setHTML('<strong>'+escapeLogText(feature.properties.name)+'</strong><br>'+Number(coordinates[1]).toFixed(5)+', '+Number(coordinates[0]).toFixed(5)+
+        '<br><small>Airways: '+escapeLogText((feature.properties.airway_ids||[]).join(', '))+'</small>').addTo(map);
+  });
+  map.on("click","mumbai-fir-airway-conflict-points",function(event){
+    const feature=event.features&&event.features[0];if(!feature)return;
+    const p=feature.properties;
+    new maplibregl.Popup({closeButton:true,closeOnClick:true,offset:8}).setLngLat(event.lngLat)
+      .setHTML('<strong>Unresolved airway data conflict</strong><br>'+escapeLogText(p.airway)+' · '+escapeLogText(p.waypoint)+
+        '<br>Existing: '+Number(p.existing_lat).toFixed(5)+', '+Number(p.existing_lon).toFixed(5)+
+        '<br>Incoming: '+Number(p.incoming_lat).toFixed(5)+', '+Number(p.incoming_lon).toFixed(5)+
+        '<br><small>This point is not confirmed airway geometry.</small>').addTo(map);
+  });
+  ["mumbai-fir-airways-line","mumbai-fir-airway-waypoints","mumbai-fir-airway-conflict-points"].forEach(function(id){
+    map.on("mouseenter",id,function(){map.getCanvas().style.cursor="pointer";});
+    map.on("mouseleave",id,function(){map.getCanvas().style.cursor="";});
+  });
+}
+
+async function loadMumbaiFIRAirways(){
+  try{
+    const response=await fetch("/simulation/mumbai-fir-airways");
+    if(!response.ok) throw new Error("HTTP "+response.status);
+    const data=await response.json();
+    const connectionFeatures=data.connections&&data.connections.features;
+    if(!data.connections||data.connections.type!=="FeatureCollection"||!Array.isArray(connectionFeatures)||
+       !data.summary||data.summary.connection_features!==connectionFeatures.length||
+       !Array.isArray(data.rendered_airways)||data.rendered_airways.length!==connectionFeatures.length){
+      throw new Error("Incomplete Mumbai FIR airway GeoJSON response");
+    }
+    if(map.getSource("mumbai-fir-airways")) map.getSource("mumbai-fir-airways").setData(data.connections);
+    if(data.waypoints&&map.getSource("mumbai-fir-airway-waypoints")) map.getSource("mumbai-fir-airway-waypoints").setData(data.waypoints);
+    if(data.conflicts&&map.getSource("mumbai-fir-airway-conflicts")) map.getSource("mumbai-fir-airway-conflicts").setData(data.conflicts);
+    console.info("Mumbai FIR airway overlays loaded",data.summary||{});
+  }catch(error){console.error("Failed to load Mumbai FIR airways:",error);}
+}
 
 function loadAircraft(){
 
@@ -1175,20 +1292,15 @@ function loadAircraft(){
         const state = JSON.parse(event.data);
         if(aviPerf){aviPerf.observe("wsPayloadBytes",payloadBytes);aviPerf.observe("wsParseMs",performance.now()-parseStart);}
 
+        if(state.clock){
+            simRunning=state.clock.running;
+            document.getElementById("ppBtn").innerHTML=simRunning?"&#9208;":"&#9654;";
+        }
         acData = state.aircraft;
         applyTestSessionState(state.session || {session_mode:"NORMAL"});
+        renderDepartureQueue(state.departure_queue || [], state.runway_occupancy || {}, state.departure_queue_status || {});
         recordAircraftPositions(acData);
 
-        if(state.instruction_log){
-
-            renderInstructionLog(
-                state.instruction_log
-            );
-
-        }
-
-        renderDecisionLog(state.ai_decision_log || [], state.arrival_guidance || []);
-        renderSafetyCommands(state.ai_decision_log || []);
         updateHoldingVisualization(state.holding_routes || [], state.holding_points || []);
 
         addAircraftMarkers();
@@ -1268,6 +1380,43 @@ function applyTestSessionState(session){
   if(button){button.textContent=active?"Exit Test":"Test Mode";button.classList.toggle("top-btn--active",active);}
   if(!active){testSpawnNodes=[];setTestSpawnNodes([]);}
   else if(changed&&!testNodesLoading) loadTestSpawnNodes();
+  const addButton=document.getElementById("addDepartureBtn");
+  if(addButton)addButton.style.display=active?"inline-block":"none";
+}
+
+function renderDepartureQueue(queue,runway,status){
+  const host=document.getElementById("departureQueue");if(!host)return;
+  let html='<div class="departure-queue-title">Departure Queue ('+queue.length+') · Runway '+(runway.state||"AVAILABLE")+(runway.owner?' · '+runway.owner:'')+(status.next_stage_delay_seconds>0?' · Next stage in '+status.next_stage_delay_seconds+'s':'')+'</div>';
+  if(!queue.length)html+='<div class="departure-queue-empty">No departures queued</div>';
+  queue.forEach(function(item){
+    html+='<div class="departure-queue-item '+(item.position===1?'is-next':'')+'"><span>'+item.position+'. '+item.callsign+' · '+item.aircraft_type+(testSessionId?' <button type="button" onclick="removeQueuedDeparture(\''+item.callsign+'\')">×</button>':'')+'</span><span>'+(item.state||"QUEUED")+' · '+(item.route_name||item.route_id)+(item.at_h10?' · H10':'')+'</span></div>';
+  });
+  host.innerHTML=html;
+}
+
+async function openDepartureForm(){
+  if(!testSessionId)return;
+  try{
+    const response=await fetch("/simulation/test-session/departures");
+    if(!response.ok)throw new Error((await response.json()).detail||"Unable to load departure options");
+    const options=await response.json();
+    const types=document.getElementById("departureAircraftType"),routes=document.getElementById("departureRoute");
+    types.replaceChildren(...options.aircraft_types.map(function(type){const option=document.createElement("option");option.value=type;option.textContent=type;return option;}));
+    routes.replaceChildren(...options.routes.map(function(route){const option=document.createElement("option");option.value=route.route_id;option.textContent=route.route_id+" · "+route.name;return option;}));
+    document.getElementById("departureForm").hidden=false;
+  }catch(error){alert(error.message||"Unable to load departure options");}
+}
+function closeDepartureForm(){document.getElementById("departureForm").hidden=true;}
+async function submitDeparture(){
+  if(!testSessionId)return;
+  const response=await fetch("/simulation/test-session/departures",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:testSessionId,aircraft_type:document.getElementById("departureAircraftType").value,route_id:document.getElementById("departureRoute").value})});
+  if(!response.ok){const error=await response.json();alert(error.detail||"Departure could not be queued");return;}
+  closeDepartureForm();
+}
+async function removeQueuedDeparture(callsign){
+  if(!testSessionId)return;
+  const response=await fetch("/simulation/test-session/departures",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:testSessionId,callsign:callsign})});
+  if(!response.ok){const error=await response.json();alert(error.detail||"Departure could not be removed");}
 }
 
 async function loadTestSpawnNodes(){
@@ -1300,129 +1449,14 @@ async function spawnTestAtMapNode(event){
   if(!response.ok){const error=await response.json();alert(error.detail||"Test aircraft spawn rejected");}
 }
 
-function renderInstructionLog(log){
-    const body =
-        document.getElementById("logBody");
-    const entries = Array.isArray(log) ? log : [];
-    const first = entries[0] || {};
-    const last = entries[entries.length - 1] || {};
-    const signature = [entries.length, first.time, first.callsign, first.controller, first.instruction,
-        last.time, last.callsign, last.controller, last.instruction].join("|");
-    if (signature === lastInstructionLogSignature) return;
-    lastInstructionLogSignature = signature;
-    body.innerHTML = entries.slice().reverse().map(function(item){
-        return '<div class="log-entry">'+
-            '<span class="log-time">'+escapeLogText(item.time)+'</span>'+
-            '<span class="log-src log-src--approach">'+escapeLogText(item.controller)+'</span>'+
-            '<span class="log-text">'+escapeLogText(item.instruction)+'</span>'+
-            '</div>';
-    }).join("");
-}
-
-let lastInstructionLogSignature = null;
-
 function escapeLogText(value){
     return String(value == null ? "" : value).replace(/[&<>"']/g,function(ch){
         return ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[ch];
     });
 }
 
-let latestDecisionEntries=[];
-let latestAircraftStatuses=[];
 let lastHoldingVisualizationSignature=null;
 let lastAircraftHistorySignature=null;
-
-function renderSafetyCommands(entries){
-    const container=document.getElementById("opSafetyActions");
-    if(!container) return;
-    const commands=(Array.isArray(entries)?entries:[]).filter(function(entry){
-        return entry && entry.callsign && (entry.instruction || entry.decision);
-    }).slice(0,8);
-    container.replaceChildren();
-    if(!commands.length){
-        const empty=document.createElement("div");
-        empty.className="safety-command";
-        empty.textContent="No AI guidance issued yet.";
-        container.appendChild(empty);
-        return;
-    }
-    commands.forEach(function(entry){
-        const command=document.createElement("div");
-        command.className="safety-command";
-        const time=document.createElement("span");
-        time.className="safety-command__time";
-        time.textContent=String(entry.timestamp||"").slice(11,19);
-        const text=document.createElement("span");
-        const callsign=String(entry.callsign).toUpperCase();
-        const decision=String(entry.decision||"").toUpperCase();
-        const waypoint=entry.target_waypoint||entry.conflict_waypoint||entry.assigned_waypoint||entry.rejoin_node;
-        const altitude=entry.target_altitude_ft!=null?entry.target_altitude_ft:entry.altitude;
-        const speed=entry.target_speed_kts!=null?entry.target_speed_kts:entry.speed;
-        let instruction=String(entry.instruction||decision).replace(/_/g," ").trim();
-        if(decision==="APPROACH CLEARED") instruction="cleared for approach"+(waypoint?" via "+waypoint:"");
-        else if(decision==="APPROACH DELAYED") instruction="approach delayed; continue to "+(waypoint||"assigned waypoint");
-        else if(decision==="SPEED REDUCTION") instruction="reduce speed to "+(speed!=null?Math.round(Number(speed))+" knots":"assigned speed")+(waypoint?"; proceed to "+waypoint:"");
-        else if(decision==="ALTITUDE SEPARATION") instruction="maintain "+(altitude!=null?Math.round(Number(altitude))+" feet":"assigned altitude")+(waypoint?"; proceed to "+waypoint:"");
-        else if(decision==="HOLD") instruction="enter holding at "+(waypoint||"assigned fix");
-        else if(decision==="RELEASE HOLD") instruction="resume route"+(entry.rejoin_node?" via "+entry.rejoin_node:"");
-        else if(decision==="APPROACH HANDOFF") instruction="continue to approach control"+(waypoint?" at "+waypoint:"");
-        else if(decision==="WAYPOINT CAPTURED") instruction="proceed to "+(entry.target_waypoint||"next waypoint");
-        const details=[];
-        if(altitude!=null && decision!=="ALTITUDE SEPARATION") details.push("maintain "+Math.round(Number(altitude))+" ft");
-        if(speed!=null && decision!=="SPEED REDUCTION") details.push("speed "+Math.round(Number(speed))+" kt");
-        text.textContent=callsign+": "+instruction+(details.length?"; "+details.join("; "):"")+".";
-        command.append(time,text);
-        container.appendChild(command);
-    });
-}
-
-function renderDecisionLog(entries, statuses){
-    if(Array.isArray(entries)) latestDecisionEntries=entries;
-    if(Array.isArray(statuses)) latestAircraftStatuses=statuses;
-    const body=document.getElementById("logBody");
-    const expandedAircraft=new Set();
-    body.querySelectorAll(".arrival-live[open]").forEach(function(item){expandedAircraft.add(item.dataset.callsign);});
-    body.innerHTML="";
-    if(document.getElementById("decisionLogMode").value==="AIRCRAFT"){
-        latestAircraftStatuses.forEach(function(ac){
-            const callsign=String(ac.callsign||"");
-            const item=document.createElement("details");
-            item.className="arrival-live";
-            item.dataset.callsign=callsign;
-            item.open=expandedAircraft.has(callsign);
-            const distance=ac.distance_nm==null?NaN:Number(ac.distance_nm);
-            item.innerHTML='<summary>'+escapeLogText(callsign)+' <span style="color:var(--muted)">· '+escapeLogText(ac.phase)+'</span></summary>'+
-                '<div class="arrival-live__detail">Route: '+escapeLogText(ac.route_id||"—")+' · Waypoint: '+escapeLogText(ac.waypoint||"—")+' · Target: '+escapeLogText(ac.target||"—")+'<br>'+
-                'Distance: '+(Number.isFinite(distance)?distance.toFixed(2)+" NM":"—")+' · Altitude: '+escapeLogText(ac.altitude_ft)+' ft · Target altitude: '+escapeLogText(ac.target_altitude_ft)+' ft<br>'+
-                'Speed: '+escapeLogText(ac.speed_kts)+' kt · Target speed: '+escapeLogText(ac.target_speed_kts)+' kt · Vertical speed: '+escapeLogText(ac.vertical_speed_fpm)+' fpm · Phase: '+escapeLogText(ac.phase)+'</div>';
-            body.appendChild(item);
-        });
-        return;
-    }
-    latestDecisionEntries.forEach(function(entry){
-        const involved=[entry.other_aircraft,entry.callsign].filter(Boolean).join(" ↔ ");
-        const decisionText=entry.decision==="HOLD" ? "HOLD "+(entry.callsign||"") :
-            entry.decision==="RELEASE HOLD" ? "RELEASE HOLD" : (entry.decision||"NONE");
-        const lines=[
-            "["+(entry.controller||"Arrival").toUpperCase()+"]",
-            entry.other_aircraft ? "Conflict: "+involved : "Aircraft: "+(entry.callsign||"—"),
-            "Waypoint: "+(entry.conflict_waypoint||"—"),
-            entry.route_id ? "Route: "+entry.route_id : "",
-            "Decision: "+decisionText,
-            "Instruction: "+(entry.instruction||"No intervention"),
-            entry.holding_route_id ? "Holding: "+entry.holding_route_id : "",
-            entry.altitude != null ? "Altitude: "+entry.altitude+" ft" : "",
-            entry.speed != null ? "Speed: "+entry.speed+" kt" : "",
-            entry.hold_circuits != null ? "Expected Hold: "+entry.hold_circuits+" circuit(s)" : "",
-            entry.rejoin_node ? "Rejoin: "+(entry.conflict_waypoint||"")+" → "+entry.rejoin_node : "",
-            entry.reason ? "Reason: "+entry.reason : ""
-        ].filter(Boolean);
-        const item=document.createElement("div");
-        item.className="log-entry";
-        item.innerHTML='<span class="log-time">'+escapeLogText(entry.timestamp)+'</span><span class="log-src log-src--approach">AI ATC</span><span class="log-text">'+lines.map(escapeLogText).join("<br>")+'</span>';
-        body.appendChild(item);
-    });
-}
 async function loadHoldingPatternGeometry(){
     try{
         const response=await fetch("/simulation/holding-patterns");
@@ -1835,24 +1869,7 @@ async function tick(now){
   var realDt=Math.min((now-lastFrame)/1000,0.1);
   if(aviPerf) aviPerf.observe("rafIntervalMs",realDt*1000);
   lastFrame=now;
-  if(simRunning){
-    simTime+=realDt;
-    document.getElementById("simClock").textContent=fmtTime(simTime);
-  }
   requestAnimationFrame(tick);
-}
-
-function renderLog(){
-  document.getElementById("logBody").innerHTML="";
-}
-
-function addLogEntry(e){
-  var body=document.getElementById('logBody');
-  var div=document.createElement('div');
-  div.className='log-entry';
-  div.innerHTML='<span class="log-time">'+e.time+'</span><span class="log-dot log-dot--'+e.cls+'"></span><span class="log-src log-src--'+e.cls+'">'+e.src+'</span><span class="log-text">'+e.text+'</span>';
-  body.appendChild(div);
-  body.scrollTop=body.scrollHeight;
 }
 
 function renderTrafficList(){
@@ -1962,7 +1979,7 @@ function selectAircraft(cs){
 (ac.holding ? '<div class="ad-gitem"><span class="ad-glabel">HOLDING FIX</span><span class="ad-gval">'+ac.holding.fix+'</span></div>'+
 '<div class="ad-gitem"><span class="ad-glabel">HOLDING ROUTE</span><span class="ad-gval">'+ac.holding.route_id+'</span></div>'+
 '<div class="ad-gitem"><span class="ad-glabel">REJOIN NODE</span><span class="ad-gval">'+(ac.holding.rejoin_node||"Route end")+'</span></div>'+
-'<div class="ad-gitem"><span class="ad-glabel">HOLD CIRCUITS</span><span class="ad-gval">'+ac.holding.circuits_completed+' / '+ac.holding.requested_circuits+'</span></div>' : '')+
+'<div class="ad-gitem"><span class="ad-glabel">HOLD CIRCUITS</span><span class="ad-gval">'+ac.holding.circuits_completed+' / '+(ac.holding.requested_circuits+(ac.holding.extra_circuits||0))+(ac.holding.extra_circuits?' ('+ac.holding.requested_circuits+' assigned + '+ac.holding.extra_circuits+' safety)':'')+'</span></div>' : '')+
 
 '<div class="ad-gitem"><span class="ad-glabel">PHASE</span><span class="ad-gval">'+ac.phase+'</span></div>'+
 
@@ -1974,9 +1991,11 @@ function selectAircraft(cs){
 
 '<div class="ad-gitem"><span class="ad-glabel">TARGET ALT</span><span class="ad-gval">'+Math.round(ac.target_altitude)+' ft</span></div>'+
 
-'<div class="ad-gitem"><span class="ad-glabel">SPEED</span><span class="ad-gval">'+Math.round(ac.speed)+' kt</span></div>'+
+'<div class="ad-gitem"><span class="ad-glabel">SPEED (GS)</span><span class="ad-gval">'+Math.round(ac.speed)+' kt</span></div>'+
 
 '<div class="ad-gitem"><span class="ad-glabel">TARGET SPD</span><span class="ad-gval">'+Math.round(ac.target_speed)+' kt</span></div>'+
+
+(ac.cruise_mach!=null ? '<div class="ad-gitem"><span class="ad-glabel">CRUISE IAS / TAS</span><span class="ad-gval">'+Math.round(ac.cruise_ias_kts)+' / '+Math.round(ac.cruise_tas_kts)+' kt · M'+Number(ac.cruise_mach).toFixed(2)+'</span></div>' : '')+
 
 '<div class="ad-gitem"><span class="ad-glabel">HEADING</span><span class="ad-gval">'+Math.round(ac.heading)+'°</span></div>'+
 
@@ -2002,20 +2021,8 @@ function togglePanel(id){
   document.getElementById(id).classList.toggle(id+'--collapsed');
 }
 
-function setSpeed(s){
-  simSpeed=s;
-  document.querySelectorAll('.speed-btn').forEach(function(b){b.classList.toggle('speed-btn--active',parseInt(b.dataset.speed)===s);});
-}
-
 function togglePause(){
-  simRunning=!simRunning;
-  var btn=document.getElementById('ppBtn');
-  if(simRunning){
-    btn.innerHTML='&#9208;';
-  }else{
-    btn.innerHTML='&#9654;';
-  }
-  lastFrame=performance.now();
+  return fetch("/simulation/"+(simRunning?"pause":"resume"),{method:"POST"});
 }
 
 function dismissConflict(){
@@ -2034,22 +2041,18 @@ async function submitAtcCmd(){
   if(!cmd) return;
   var feedback=document.getElementById('atcFeedback');
   feedback.textContent='Processing command...';
-  addLogEntry({time:fmtTime(simTime),src:'HUMAN ATC',cls:'human',text:'Command: '+cmd});
   input.value='';
   try{
     var response=await fetch('/simulation/atc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command:cmd})});
     var result=await response.json();
     feedback.textContent=String(result.message||'Command '+(result.status||'processed')+'.');
-    addLogEntry({time:fmtTime(simTime),src:'HUMAN ATC',cls:'human',text:String(result.message||result.status||'Command processed.')});
   }catch(error){
     feedback.textContent='ATC command could not be sent.';
-    addLogEntry({time:fmtTime(simTime),src:'HUMAN ATC',cls:'human',text:'Command failed: '+error.message});
   }
 }
 
 function emergencyPause(){
   if(simRunning) togglePause();
-  addLogEntry({time:fmtTime(simTime),src:'HUMAN ATC',cls:'human',text:'EMERGENCY PAUSE activated by human controller.'});
   if(atcOpen) toggleAtcInput();
 }
 
@@ -2079,8 +2082,32 @@ function toggleLayer(cb){
   }
   if(layer==='holdpts'){
     if(map.getLayer('holding')) map.setLayoutProperty('holding','visibility',cb.checked?'visible':'none');
-    if(map.getLayer('holding-labels')) map.setLayoutProperty('holding-labels','visibility',cb.checked?'visible':'none');
+    if(map.getLayer('holding-labels')) map.setLayoutProperty('holding-labels','visibility',cb.checked&&layers.waypointNames?'visible':'none');
     ['holding-pattern-lines','short-holding-pattern-lines'].forEach(function(id){
+      if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',cb.checked?'visible':'none');
+    });
+  }
+  if(layer==='mumbaiFIR'){
+    ['mumbai-fir-boundary-fill','mumbai-fir-boundary-line'].forEach(function(id){
+      if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',cb.checked?'visible':'none');
+    });
+  }
+  if(layer==='airwayNetwork'){
+    ['mumbai-fir-airways-line','mumbai-fir-airways-labels'].forEach(function(id){
+      if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',cb.checked?'visible':'none');
+    });
+  }
+  if(layer==='airwayWaypoints'){
+    if(map.getLayer('mumbai-fir-airway-waypoints')) map.setLayoutProperty('mumbai-fir-airway-waypoints','visibility',cb.checked?'visible':'none');
+    if(map.getLayer('mumbai-fir-airway-waypoint-labels')) map.setLayoutProperty('mumbai-fir-airway-waypoint-labels','visibility',cb.checked&&layers.waypointNames?'visible':'none');
+  }
+  if(layer==='waypointNames'){
+    if(map.getLayer('vabb-route-waypoint-labels')) map.setLayoutProperty('vabb-route-waypoint-labels','visibility',cb.checked?'visible':'none');
+    if(map.getLayer('mumbai-fir-airway-waypoint-labels')) map.setLayoutProperty('mumbai-fir-airway-waypoint-labels','visibility',cb.checked&&layers.airwayWaypoints?'visible':'none');
+    if(map.getLayer('holding-labels')) map.setLayoutProperty('holding-labels','visibility',cb.checked&&layers.holdpts?'visible':'none');
+  }
+  if(layer==='airwayConflicts'){
+    ['mumbai-fir-airway-conflict-points','mumbai-fir-airway-conflict-labels'].forEach(function(id){
       if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',cb.checked?'visible':'none');
     });
   }
@@ -2104,6 +2131,11 @@ document.addEventListener('keydown',function(event){
 
 function setView(v){
   if(v==='airport'){map.flyTo({center:VABB,zoom:14,duration:1200,easing:function(t){return t*(2-t);}});}
+  else if(v==='fir'){
+    const bounds=new maplibregl.LngLatBounds();
+    MUMBAI_FIR_BOUNDARY.forEach(function(point){bounds.extend([point[1],point[0]]);});
+    map.fitBounds(bounds,{padding:{top:76,bottom:190,left:270,right:300},duration:1400,easing:function(t){return t*(2-t);}});
+  }
   else{map.flyTo({center:VABB,zoom:7.8,duration:1200,easing:function(t){return t*(2-t);}});}
 }
 

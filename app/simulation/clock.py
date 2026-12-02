@@ -6,20 +6,21 @@ class SimulationClock:
     def __init__(self):
         self.running = False
         self.speed = 1.0
+        self.pending_seconds = 0.0
         self.simulation_time = datetime.now()
         self._last_real_time = time.monotonic()
 
     def start(self):
+        self.update()
         self.running = True
-        self._last_real_time = time.monotonic()
 
     def pause(self):
         self.update()
         self.running = False
 
     def resume(self):
+        self.update()
         self.running = True
-        self._last_real_time = time.monotonic()
 
     def set_speed(self, speed: float):
         if speed not in (1.0, 2.0, 4.0):
@@ -33,17 +34,21 @@ class SimulationClock:
         if self.running:
             elapsed_real = current_real_time - self._last_real_time
             elapsed_simulation = elapsed_real * self.speed
-            self.simulation_time += timedelta(seconds=elapsed_simulation)
+            self.pending_seconds += elapsed_simulation
 
         self._last_real_time = current_real_time
 
-    def get_time(self):
+    def advance(self, update):
         self.update()
+        while self.pending_seconds >= 1.0:
+            self.pending_seconds -= 1.0
+            self.simulation_time += timedelta(seconds=1)
+            update(1.0)
+
+    def get_time(self):
         return self.simulation_time
 
     def get_state(self):
-        self.update()
-
         return {
             "running": self.running,
             "speed": self.speed,

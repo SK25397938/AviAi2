@@ -7,7 +7,7 @@ from app.api.airport import router as airport_router
 from app.api.weather import router as weather_router
 from app.api.weather_control import router as weather_control_router
 from app.api.navigation import router as navigation_router
-from app.ingest.opensky_async import ingest_opensky
+from app.core.config import OPENSKY_ENABLED
 from app.weather.weather_loop import start as start_weather
 from app.intelligence.airports import load_airports
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -45,7 +45,19 @@ async def health():
 
 @app.on_event("startup")
 async def startup():
+    simulation.simulation_clock.start()
+    app.state.world_publisher = asyncio.create_task(simulation.publish_world())
     load_airports("data/airports.csv")
-    asyncio.create_task(
-        ingest_opensky()
-    )
+    app.state.opensky_task = None
+    if OPENSKY_ENABLED:
+        from app.ingest.opensky_async import ingest_opensky
+        app.state.opensky_task = asyncio.create_task(ingest_opensky())
+
+@app.on_event("shutdown")
+async def stop_simulation():
+    tasks = [app.state.world_publisher]
+    if app.state.opensky_task is not None:
+        tasks.append(app.state.opensky_task)
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)

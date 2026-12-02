@@ -3,77 +3,107 @@ route,route_name,aircraft,seq,waypoint,lat,lon,leg_nm,dist_from_runway_nm,pub_al
 001,BETKU 3A,A320,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,4720,,250,267,710,2400,
 001,BETKU 3A,A320,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,10000,FL100,250,289,353,0,"reaches the ceiling at this fix (10,000 ft)"
 001,BETKU 3A,A320,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,0,0,"flying level at the ceiling (10,000 ft)"
-001,BETKU 3A,A320,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,A320,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,A320,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,A320,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,A321,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,155,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,A321,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,4370,,250,266,657,2200,
 001,BETKU 3A,A321,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,10000,FL100,250,289,377,0,"reaches the ceiling at this fix (10,000 ft)"
 001,BETKU 3A,A321,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,0,0,"flying level at the ceiling (10,000 ft)"
-001,BETKU 3A,A321,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,A321,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,A321,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,A321,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,A359,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,155,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,A359,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,4520,,250,267,679,2300,
 001,BETKU 3A,A359,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,10000,FL100,250,289,367,0,"reaches the ceiling at this fix (10,000 ft)"
 001,BETKU 3A,A359,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,0,0,"flying level at the ceiling (10,000 ft)"
-001,BETKU 3A,A359,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,A359,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,A359,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,A359,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,B787-8,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,150,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,B787-8,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,4720,,250,267,710,2400,
 001,BETKU 3A,B787-8,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,10000,FL100,250,289,353,0,"reaches the ceiling at this fix (10,000 ft)"
 001,BETKU 3A,B787-8,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,0,0,"flying level at the ceiling (10,000 ft)"
-001,BETKU 3A,B787-8,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B787-8,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B787-8,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,B787-8,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,B787-9,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,155,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,B787-9,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,4520,,250,267,679,2300,
 001,BETKU 3A,B787-9,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,10000,FL100,250,289,367,0,"reaches the ceiling at this fix (10,000 ft)"
 001,BETKU 3A,B787-9,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,0,0,"flying level at the ceiling (10,000 ft)"
-001,BETKU 3A,B787-9,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B787-9,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B787-9,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,B787-9,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,B787-10,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,155,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,B787-10,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,4370,,250,266,657,2200,
 001,BETKU 3A,B787-10,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,10000,FL100,250,289,377,0,"reaches the ceiling at this fix (10,000 ft)"
 001,BETKU 3A,B787-10,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,0,0,"flying level at the ceiling (10,000 ft)"
-001,BETKU 3A,B787-10,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B787-10,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B787-10,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,B787-10,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,B777-200,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,155,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,B777-200,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,4370,,250,266,657,2200,
 001,BETKU 3A,B777-200,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,10000,FL100,250,289,377,0,"reaches the ceiling at this fix (10,000 ft)"
 001,BETKU 3A,B777-200,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,0,0,"flying level at the ceiling (10,000 ft)"
-001,BETKU 3A,B777-200,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B777-200,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B777-200,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,B777-200,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,B777-200LR,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,160,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,B777-200LR,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,3870,,250,264,581,1900,
 001,BETKU 3A,B777-200LR,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,9870,FL099,250,288,402,1900,
 001,BETKU 3A,B777-200LR,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,10,0,"reaches the ceiling at this fix (10,000 ft)"
-001,BETKU 3A,B777-200LR,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B777-200LR,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B777-200LR,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,B777-200LR,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,B777-300ER,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,165,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,B777-300ER,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,3820,,250,264,573,1900,
 001,BETKU 3A,B777-300ER,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,9830,FL098,250,288,402,1900,
 001,BETKU 3A,B777-300ER,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,14,0,"reaches the ceiling at this fix (10,000 ft)"
-001,BETKU 3A,B777-300ER,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B777-300ER,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B777-300ER,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,B777-300ER,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,B777F,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,165,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,B777F,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,3670,,250,263,550,1800,
 001,BETKU 3A,B777F,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,9390,FL094,250,286,383,1800,
 001,BETKU 3A,B777F,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,49,0,"reaches the ceiling at this fix (10,000 ft)"
-001,BETKU 3A,B777F,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B777F,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B777F,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,B777F,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,A350-1000,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,160,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,A350-1000,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,4020,,250,265,604,2000,
 001,BETKU 3A,A350-1000,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,10000,FL100,250,289,400,0,"reaches the ceiling at this fix (10,000 ft)"
 001,BETKU 3A,A350-1000,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,0,0,"flying level at the ceiling (10,000 ft)"
-001,BETKU 3A,A350-1000,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,A350-1000,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,A350-1000,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,A350-1000,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,B747-400,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,165,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,B747-400,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,3670,,250,263,550,1800,
 001,BETKU 3A,B747-400,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,9390,FL094,250,286,383,1800,
 001,BETKU 3A,B747-400,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,49,0,"reaches the ceiling at this fix (10,000 ft)"
-001,BETKU 3A,B747-400,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B747-400,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B747-400,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,B747-400,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,B747-8,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,165,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,B747-8,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,3670,,250,263,550,1800,
 001,BETKU 3A,B747-8,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,9390,FL094,250,286,383,1800,
 001,BETKU 3A,B747-8,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,49,0,"reaches the ceiling at this fix (10,000 ft)"
-001,BETKU 3A,B747-8,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B747-8,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B747-8,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,B747-8,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,B747-8F,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,170,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,B747-8F,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,3460,,250,263,520,1700,
 001,BETKU 3A,B747-8F,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,8900,FL089,250,284,364,1700,
 001,BETKU 3A,B747-8F,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,88,0,"reaches the ceiling at this fix (10,000 ft)"
-001,BETKU 3A,B747-8F,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B747-8F,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,310,389,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,B747-8F,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,B747-8F,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 001,BETKU 3A,A388,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,165,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 001,BETKU 3A,A388,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,3520,,250,263,527,1700,
 001,BETKU 3A,A388,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,8950,FL089,250,284,363,1700,
 001,BETKU 3A,A388,4,NM561,19.534554,72.673177,12.5,34.1,<=10000 ft,<= 250 kt,10000,FL100,250,289,84,0,"reaches the ceiling at this fix (10,000 ft)"
-001,BETKU 3A,A388,5,NM513,19.954206,72.662483,25.2,59.3,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,A388,5,NM513,19.954206,72.662483,25.04,59.14,<=16000 ft,<= 250 kt,16000,FL160,300,377,238,0,"reaches the ceiling at this fix (16,000 ft)"
+001,BETKU 3A,A388,6,NM517,20.190483,72.371725,21.66,80.80,@24000 ft,<= 400 kt,,,,,,,SID geometry only
+001,BETKU 3A,A388,7,BETKU,20.476172,72.015733,26.38,107.18,,<= 400 kt,,,,,,,SID geometry only
 002,EXOLU 3A,A320,1,RWY27,19.0887,72.8679,0.0,0.0,>=540 ft,<= 250 kt,20,,150,0,0,0,start of take-off roll at the runway point; the >=540 ft requirement is checked at BB154 (climb-out altitude before the turn)
 002,EXOLU 3A,A320,2,BB154,19.08705,72.751211,6.6,6.6,,<= 250 kt,4720,,250,267,710,2400,
 002,EXOLU 3A,A320,3,NM560,19.326281,72.678494,14.9,21.6,,<= 250 kt,10000,FL100,250,289,353,0,"reaches the ceiling at this fix (10,000 ft)"

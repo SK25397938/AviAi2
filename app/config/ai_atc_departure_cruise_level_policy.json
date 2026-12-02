@@ -1,0 +1,29 @@
+{
+  "applies_to": "DEPARTURE",
+  "activation": "After the aircraft has passed the final waypoint carrying a published SID altitude constraint; AI ATC assigns the next en-route/cruise altitude.",
+  "heading_reference": "Aircraft's assigned magnetic course/heading after SID completion",
+  "heading_ranges_degrees": {
+    "000_to_180_inclusive": {
+      "flight_level_parity": "ODD",
+      "available_flight_levels": [
+        310,
+        330,
+        350,
+        370,
+        390
+      ]
+    },
+    "181_to_360_inclusive": {
+      "flight_level_parity": "EVEN",
+      "available_flight_levels": [
+        320,
+        340,
+        360,
+        380
+      ]
+    }
+  },
+  "assignment_authority": "AI_ATC",
+  "do_not_assign_cruise_level_from_this_policy_before_sid_altitude_constraints_are_completed": true,
+  "note": "These are eligible flight levels, not an automatic clearance. AI ATC selects a suitable level based on flight plan, aircraft capability, traffic, separation, and applicable restrictions."
+}

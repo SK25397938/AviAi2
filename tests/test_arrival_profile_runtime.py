@@ -129,6 +129,39 @@ class ArrivalProfileRuntimeTests(unittest.TestCase):
         self.assertEqual(aircraft.altitude_ft, 10000.0,
                          "guidance sets a descent target without an instantaneous altitude jump")
 
+    def test_track_range_boundaries_and_ownership_across_all_routes(self):
+        for ident, route in self.routes.items():
+            points = route["waypoints"]
+            nodes = {p["name"]: {"lat": p["latitude"], "lon": p["longitude"]} for p in points}
+            guidance = GuidanceAI(SimpleNamespace(get_node=nodes.get), arrival_profiles=self.profiles)
+            plane = SimpleNamespace(route=[p["name"] for p in points], phase="ARRIVAL",
+                                    aircraft_type="A320", arrival_route_id=ident, altitude_ft=12000,
+                                    speed_kts=250, _sequence_speed_ceiling=180)
+            plane.assign_speed = lambda value: setattr(plane, "target_speed_kts", value)
+            plane.assign_altitude = lambda value: setattr(plane, "target_altitude_ft", value)
+            for index, point in enumerate(points[1:], 1):
+                plane.route_index, plane.target_node = index, point["name"]
+                prof = self.profiles[ident][plane.target_node]
+                a, b = nodes[plane.route[index-1]], nodes[plane.target_node]
+                for fraction in (-0.001, 0, 0.001, 0.999, 1, 1.001):
+                    plane.lon = a["lon"] + fraction * (b["lon"] - a["lon"])
+                    plane.lat = a["lat"] + fraction * (b["lat"] - a["lat"])
+                    remaining = guidance._star_range_nm(plane, prof)
+                    if prof["leg_nm"]:
+                        self.assertAlmostEqual(remaining, max(0,min(1,1-fraction))*prof["leg_nm"])
+                    guidance.apply_route_constraints(plane)
+                    self.assertLessEqual(plane.target_speed_kts, 180)
+                if plane.target_node in ("BB254", "BB257"):
+                    self.assertEqual(plane.target_altitude_ft, 10000 if ident == "004" else 8000)
+                plane.lat += 0.1
+                radial = guidance._star_range_nm(plane, {"range_type":"radial"})
+                self.assertAlmostEqual(radial, guidance._distance_nm(plane.lat,plane.lon,b["lat"],b["lon"]))
+            for state, phase in (("HOLDING","ARRIVAL"),("APPROACH","FINAL")):
+                plane.state, plane.phase = state, phase
+                plane.target_altitude_ft, plane.target_speed_kts = 13000, 223
+                guidance.apply_route_constraints(plane)
+                self.assertEqual((plane.target_altitude_ft,plane.target_speed_kts),(13000,223))
+
     def test_speed_profile_keeps_published_and_carried_limits_distinct(self):
         self.assertEqual(self.profiles["001"]["BB256"]["speed"],
                          {"type": "MAX", "knots": 190.0, "basis": "published"})

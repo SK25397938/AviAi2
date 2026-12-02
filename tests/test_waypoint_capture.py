@@ -72,6 +72,38 @@ class WaypointCaptureTests(unittest.TestCase):
                 self.guidance.update(aircraft)
                 self.assertEqual(aircraft.route_index, 2)
 
+    def test_progress_windows_distinguish_net_closure_turns_wait_and_oscillation(self):
+        aircraft = make_aircraft("MB398")
+        ai = self.guidance
+        ai._record_progress(aircraft)
+        with self.assertLogs("app.intelligence.guidance_ai", "WARNING") as logs:
+            ai._record_progress(aircraft, 60)
+        self.assertEqual(logs.records[0].reason, "stationary")
+        with self.assertNoLogs("app.intelligence.guidance_ai", "WARNING"):
+            for _ in range(62):
+                aircraft.lon += 0.00001
+                ai._record_progress(aircraft)
+            ai._record_progress(aircraft, 60, legitimate_wait=True)
+            aircraft.heading_deg = 180
+            aircraft.target_heading_deg = 0
+            ai._record_progress(aircraft)
+            aircraft.heading_deg = 10
+            aircraft.lon -= 0.001
+            ai._record_progress(aircraft, 60)
+        ai._record_progress(aircraft)
+        with self.assertLogs("app.intelligence.guidance_ai", "WARNING") as logs:
+            for _ in range(30):
+                aircraft.lon += 0.001
+                ai._record_progress(aircraft)
+                aircraft.lon -= 0.001
+                ai._record_progress(aircraft)
+        self.assertEqual(logs.records[0].reason, "oscillating without net progress")
+        aircraft.target_node = None
+        ai._record_progress(aircraft)
+        with self.assertLogs("app.intelligence.guidance_ai", "WARNING") as logs:
+            ai._record_progress(aircraft, 60)
+        self.assertEqual(logs.records[0].reason, "invalid route cursor or target")
+
     def test_fix_behind_without_passage_evidence_is_not_captured(self):
         aircraft = make_aircraft("DOGAP")
         aircraft.lat, aircraft.lon = 19.0, WAYPOINTS["DOGAP"]["lon"] + 0.003

@@ -12,6 +12,23 @@ DESCENT_RATE_FPM = 1500
 ACCELERATION_KTS_PER_SEC = 2.0
 
 
+STAR_DESCENT_RATES = {"A320": (1000, 3500, 1500), "A21N": (1500, 2500, 1300)}
+
+
+def star_descent_limit(aircraft):
+    # Indicative EUROCONTROL rates used as conservative simulation limits.
+    # https://learningzone.eurocontrol.int/Ilp/Customs/ATCPFDB/details.aspx?ICAO=A320
+    # https://learningzone.eurocontrol.int/Ilp/Customs/ATCPFDB/details.aspx?ICAO=A21N
+    rates = STAR_DESCENT_RATES.get(getattr(aircraft, "aircraft_type", None))
+    if rates is None:
+        return DESCENT_RATE_FPM
+    if aircraft.altitude_ft > 24000:
+        return rates[0]
+    if aircraft.altitude_ft > 10000:
+        return rates[1]
+    return rates[2]
+
+
 def normalize_heading(angle):
 
     return angle % 360
@@ -110,6 +127,11 @@ def update_speed(
     )
 
 
+def slew_vertical_rate(current, target, dt):
+    step = 180.0 * dt
+    return max(current - step, min(current + step, target))
+
+
 def update_altitude(
     aircraft,
     dt
@@ -141,12 +163,13 @@ def update_altitude(
         # Approach profiles request a groundspeed-dependent vertical speed;
         # slew toward it and cap at the aircraft's existing performance limit.
         climb_limit = max(CLIMB_RATE_FPM, float(getattr(aircraft, "departure_max_climb_rate_fpm", CLIMB_RATE_FPM)))
-        target_vertical_speed = max(-DESCENT_RATE_FPM, min(climb_limit, target_vertical_speed))
-        rate_step = 180.0 * dt
-        if aircraft.vertical_speed_fpm < target_vertical_speed:
-            aircraft.vertical_speed_fpm = min(target_vertical_speed, aircraft.vertical_speed_fpm + rate_step)
-        else:
-            aircraft.vertical_speed_fpm = max(target_vertical_speed, aircraft.vertical_speed_fpm - rate_step)
+        star = getattr(aircraft, "star_vertical_guidance", None)
+        descent_limit = (star_descent_limit(aircraft) if star and aircraft.phase == "ARRIVAL"
+                         and aircraft.state != "HOLDING" else DESCENT_RATE_FPM)
+        target_vertical_speed = max(-descent_limit, min(climb_limit, target_vertical_speed))
+        aircraft.vertical_speed_fpm = slew_vertical_rate(aircraft.vertical_speed_fpm, target_vertical_speed, dt)
+        if star and aircraft.phase == "ARRIVAL" and aircraft.state != "HOLDING":
+            star["commanded_fpm"] = aircraft.vertical_speed_fpm
         change = aircraft.vertical_speed_fpm * dt / 60.0
         if (diff > 0 and change > 0) or (diff < 0 and change < 0):
             change = math.copysign(min(abs(change), abs(diff)), change)
@@ -274,10 +297,14 @@ def move_aircraft(
         dt
     )
 
+    previous_altitude = aircraft.altitude_ft if getattr(aircraft, "star_vertical_guidance", None) else None
     update_altitude(
         aircraft,
         dt
     )
+
+    if previous_altitude is not None and dt > 0:
+        aircraft.star_vertical_guidance["achieved_fpm"] = (aircraft.altitude_ft - previous_altitude) * 60 / dt
 
     update_position(
         aircraft,

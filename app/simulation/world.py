@@ -2,7 +2,7 @@ import uuid
 
 from app.simulation.clock import simulation_clock
 from app.simulation.engine import SimulationEngine
-from app.intelligence.instruction_manager import instruction_manager
+
 
 
 class SimulationWorld:
@@ -46,7 +46,14 @@ class SimulationWorld:
         self._normal_engine = None
         self.session_mode = "NORMAL"
         self.session_id = None
+        for aircraft in test_engine.manager.all():
+            if getattr(aircraft, "_crossing_leg", None):
+                test_engine.arrival_ai.release_crossing(aircraft, holding=True)
         test_engine.manager.aircraft.clear()
+        if getattr(test_engine, "departure_queue", None) is not None:
+            test_engine.departure_queue.clear()
+        if getattr(test_engine, "runway_manager", None) is not None:
+            test_engine.runway_manager.reset()
         test_engine.approach_reservations.clear()
         test_engine.approach_reservation_status.clear()
         test_engine.holding_manager._active_holds.clear()
@@ -86,6 +93,16 @@ class SimulationWorld:
         if self.session_mode != "TEST" or not session_id or session_id != self.session_id:
             raise ValueError("Test session is not active")
         return self.engine.spawn_random_test_aircraft(node, route_id)
+
+    def add_test_departure(self, session_id, aircraft_type, route_id):
+        if self.session_mode != "TEST" or not session_id or session_id != self.session_id:
+            raise ValueError("Test session is not active")
+        return self.engine.add_manual_departure(aircraft_type, route_id)
+
+    def remove_test_departure(self, session_id, callsign):
+        if self.session_mode != "TEST" or not session_id or session_id != self.session_id:
+            raise ValueError("Test session is not active")
+        return self.engine.remove_test_departure(callsign)
 
     def remove_test_aircraft(self, session_id, callsign):
         if self.session_mode != "TEST" or not session_id or session_id != self.session_id:
@@ -139,8 +156,7 @@ class SimulationWorld:
                 self.engine.manager.all()
             ),
 
-            "instruction_log": (instruction_manager.latest()
-                                if self.session_mode == "NORMAL" else []),
+            "instruction_log": self.engine.instructions.latest(),
 
             "ai_decision_log": list(self.engine.ai_decision_log),
 
@@ -154,6 +170,16 @@ class SimulationWorld:
             "departure_diagnostics": list(getattr(
                 self.engine, "departure_diagnostics", []
             )),
+
+            "departure_queue": self.engine.departure_queue.snapshot(),
+
+            "departure_queue_status": {
+                "length": len(self.engine.departure_queue.entries()),
+                "next_stage_delay_seconds": round(max(0.0, self.engine._departure_stage_delay), 1),
+                "next_aircraft": (self.engine.departure_queue.first() or {}).get("callsign"),
+            },
+
+            "runway_occupancy": self.engine.runway_manager.snapshot(),
 
             "arrival_guidance": [
                 {
@@ -206,7 +232,22 @@ class SimulationWorld:
                     "altitude": ac.altitude_ft,
 
                     "target_altitude": ac.target_altitude_ft,
+                    "crossing_clearance": getattr(ac, "crossing_clearance", None),
 
+                    "cruise_altitude_ft": getattr(ac, "cruise_altitude_ft", None),
+
+                    "cruise_mach": getattr(ac, "cruise_mach", None),
+
+                    "cruise_tas_kts": getattr(ac, "cruise_tas_kts", None),
+
+                    "cruise_ias_kts": getattr(ac, "cruise_ias_kts", None),
+
+                    "flight_plan_cruise_altitude_ft": getattr(ac, "flight_plan_cruise_altitude_ft", None),
+                    "assigned_cruise_altitude_ft": getattr(ac.clearance, "cruise_altitude_ft", None),
+                    "cruise_clearance_source": getattr(ac, "cruise_clearance_source", None),
+                    "star_vertical_guidance": (getattr(ac, "star_vertical_guidance", None)
+                                               if ac.phase == "ARRIVAL" and ac.state != "HOLDING" else None),
+                    "commanded_vertical_speed_fpm": getattr(ac, "target_vertical_speed_fpm", None),
                     "vertical_speed": ac.vertical_speed_fpm,
 
                     "phase": ac.phase,
@@ -236,6 +277,20 @@ class SimulationWorld:
                     "on_ground": ac.on_ground,
 
                     "landing_complete": ac.landing_complete,
+
+                    "departure_state": getattr(ac, "departure_queue_state", None),
+
+                    "departure_route_id": getattr(ac, "departure_route_id", None),
+
+                    "departure_airway_id": getattr(ac, "departure_airway_id", None),
+
+                    "assigned_airway_id": getattr(ac, "assigned_airway_id", None),
+
+                    "active_airway_id": getattr(ac, "active_airway_id", None),
+
+                    "cruise_route_airways": getattr(ac, "cruise_route_airways", []),
+
+                    "assigned_route_endpoint": getattr(ac, "assigned_route_endpoint", None),
 
                     "clearance": {
 

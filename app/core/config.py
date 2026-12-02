@@ -13,6 +13,7 @@ redis_client = redis.Redis(
     decode_responses=True
 )
 
+OPENSKY_ENABLED = os.getenv("OPENSKY_ENABLED", "false").strip().lower() == "true"
 OPENSKY_CLIENT_ID = os.getenv("OPENSKY_CLIENT_ID")
 OPENSKY_CLIENT_SECRET = os.getenv("OPENSKY_CLIENT_SECRET")
 

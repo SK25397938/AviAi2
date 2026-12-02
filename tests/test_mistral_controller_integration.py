@@ -74,9 +74,10 @@ class MistralControllerIntegrationTests(unittest.TestCase):
     def test_real_conflict_request_uses_valid_model_hold_and_level(self):
         result = self._run_async_decision(model_response(
             "HOLD", callsign="TEST", hold_id="H-NM668-SYN", fix="NM668",
-            altitude=14000, rejoin="BB264"
+            altitude=14000, circuits=2, rejoin="BB264"
         ))
-        self.assertEqual(result["decision_source"], "Mistral")
+        self.assertEqual(self.manager.holding_status(self.aircraft)["requested_circuits"], 2)
+        self.assertEqual(result["decision_source"], "Groq")
         self.assertEqual(result["decision"]["callsign"], "TEST")
         self.assertEqual(result["decision"]["holding_route_id"], "H-NM668-SYN")
         self.assertEqual(result["selected_aircraft"].holding_altitude_ft, 14000)

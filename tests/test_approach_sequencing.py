@@ -148,7 +148,7 @@ class ApproachCoordinationTests(unittest.TestCase):
 
         self.assertTrue(selected["safe"])
         self.assertEqual(selected["approach_entry_node"], "APP25")
-        self.assertEqual(selected["decision_source"], "Mistral")
+        self.assertEqual(selected["decision_source"], "Groq")
         self.assertIs(engine.approach_reservations["APP25"], own)
 
     def test_pending_fallback_replaces_owners_now_unsafe_reservation(self):
@@ -1117,7 +1117,7 @@ class FallbackReleaseTests(unittest.TestCase):
         self.assertEqual(item.assigned_node, "MB398")
         self.assertEqual(item.target_node, "TRIG")
 
-    def test_navigation_watchdog_repairs_only_stale_self_target(self):
+    def test_navigation_watchdog_does_not_skip_uncaptured_strict_arrival_target(self):
         item = aircraft("STALL")
         item.route = ["IN", "MB398", "TRIG"]
         item.route_index = 1
@@ -1130,8 +1130,8 @@ class FallbackReleaseTests(unittest.TestCase):
         guidance._record_progress(item, dt=1.0)
         for _ in range(int(guidance.PROGRESS_STALL_SECONDS)):
             guidance._record_progress(item, dt=1.0)
-        self.assertEqual(item.target_node, "TRIG")
-        self.assertTrue(any(event[1] == "NAVIGATION STALL RECOVERED" for event in events))
+        self.assertEqual(item.target_node, "MB398")
+        self.assertFalse(events)
 
 
 class ReservationRetentionTests(unittest.TestCase):
@@ -1235,7 +1235,7 @@ class HoldingFairnessTests(unittest.TestCase):
         item = aircraft("HOLD")
         state = {
             "aircraft": item, "next_circuit_end_index": 4,
-            "completed_circuits": 0, "requested_circuits": 3,
+            "completed_circuits": 2, "requested_circuits": 3,
             "holding_route_id": "H1", "rejoin_waypoint": "TRIG",
             "original_route": ["TRIG", "OUT"], "rejoin_index": 0,
             "holding_node_ids": [], "original_target_altitude": None,

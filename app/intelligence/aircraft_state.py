@@ -9,6 +9,7 @@ class Clearance:
     altitude_ft: Optional[int] = None
     speed_kts: Optional[int] = None
 
+    cruise_altitude_ft: Optional[float] = None
     direct_node: Optional[str] = None
 
     runway: Optional[str] = None

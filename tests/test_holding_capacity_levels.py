@@ -125,11 +125,10 @@ class HoldingCapacityLevelTests(unittest.TestCase):
         aircraft.altitude_ft = aircraft.target_altitude_ft = 12000
         self.assertTrue(manager.apply_holding_route(aircraft, hold["id"])["success"])
         state = manager.state_for(aircraft)
-        state["next_circuit_end_index"] = 0
-        aircraft.route_index = 0
+        aircraft.route_index = state["next_circuit_end_index"]
         self.assertTrue(manager.complete_holding_circuit(aircraft, lambda _: {"safe": False})["success"])
         self.assertEqual(state["target_holding_level_ft"], 12000)
-        state["next_circuit_end_index"] = 0
+        aircraft.route_index = state["next_circuit_end_index"]
         self.assertTrue(manager.complete_holding_circuit(aircraft, lambda _: {"safe": False})["success"])
         self.assertNotEqual(state["target_holding_level_ft"], 12000)
         self.assertEqual(aircraft.target_altitude_ft, state["target_holding_level_ft"])
@@ -164,7 +163,7 @@ class HoldingCapacityLevelTests(unittest.TestCase):
             decision = engine._choose_holding_level(aircraft, state)
 
         self.assertEqual(decision["level_ft"], 14000)
-        self.assertEqual(decision["source"], "Mistral")
+        self.assertEqual(decision["source"], "Groq")
         self.assertEqual(manager._select_holding_level(
             aircraft, hold, 10000, 18000, exclude_aircraft=aircraft,
             exclude_level=12000, preferred_level=decision["level_ft"],

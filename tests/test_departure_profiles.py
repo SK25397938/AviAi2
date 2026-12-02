@@ -1,7 +1,6 @@
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
 
 from app.navigation.departure_profile import (
     departure_speed_limit_gs,
@@ -11,6 +10,7 @@ from app.navigation.arrival_profile import arrival_schedule_groundspeed
 from app.navigation.loader import (load_departure_profiles, load_departure_routes,
                                    load_departure_destination_map)
 from app.simulation.engine import SimulationEngine
+from app.simulation.departure_queue import DepartureQueue
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,7 +23,7 @@ class DepartureProfilesTests(unittest.TestCase):
         cls.routes = load_departure_routes()
 
     def test_all_supplied_profile_rows_are_loaded(self):
-        self.assertEqual(sum(len(rows) for rows in self.profiles.values()), 1095)
+        self.assertEqual(sum(len(rows) for rows in self.profiles.values()), 1125)
         self.assertEqual(len(self.profiles), 180)
 
     def test_route_aircraft_and_ordered_waypoints_must_all_match(self):
@@ -43,6 +43,11 @@ class DepartureProfilesTests(unittest.TestCase):
 
     def test_runway_and_bb154_climbout_values_remain_distinct(self):
         rows = match_departure_profile(self.routes["001"], "A320", self.profiles)
+        self.assertEqual([row["waypoint"] for row in rows],
+                         ["RWY27", "BB154", "NM560", "NM561", "NM513", "NM517", "BETKU"])
+        self.assertEqual(rows[-2]["pub_alt_constraint"]["value"], 24000)
+        for row in rows[-2:]:
+            self.assertTrue(all(row[field] is None for field in ("alt_ft", "gs_kt", "vs_fpm")))
         runway, bb154 = rows[:2]
         self.assertEqual(runway["alt_ft"], 20)
         self.assertEqual(runway["gs_kt"], 0)
@@ -83,7 +88,7 @@ class DepartureProfilesTests(unittest.TestCase):
         self.assertLessEqual(at_12000, 270)
         self.assertGreater(arrival_schedule_groundspeed("B777-300ER", 29000), at_fl290)
 
-    def test_departure_starts_on_runway_in_takeoff_roll_state(self):
+    def test_due_departure_enters_queue_without_spawning_on_runway(self):
         class Manager:
             def __init__(self):
                 self.aircraft = []
@@ -104,6 +109,7 @@ class DepartureProfilesTests(unittest.TestCase):
 
         engine = object.__new__(SimulationEngine)
         engine.manager = Manager()
+        engine.departure_queue = DepartureQueue()
         engine.scheduler = Scheduler()
         engine.traffic_manager = SimpleNamespace(active_wave=("LOW",), active_wave_capacity=5)
         engine.departure_routes = self.routes
@@ -112,40 +118,11 @@ class DepartureProfilesTests(unittest.TestCase):
 
         engine.process_due_departures()
 
-        aircraft = engine.manager.all()[0]
-        self.assertEqual(aircraft.phase, "DEPARTURE")
-        self.assertEqual(aircraft.altitude_ft, 20)
-        self.assertEqual(aircraft.speed_kts, 0)
-        self.assertEqual(aircraft.target_speed_kts, 150)
-        self.assertTrue(aircraft.on_ground)
-        self.assertEqual(aircraft.target_node, "BB154")
-        self.assertTrue(aircraft.departure_profile_available)
-
-        aircraft.speed_kts = 140.0
-        engine.spawn_due_arrivals = lambda _dt: None
-        engine.process_due_departures = lambda: None
-        engine.graph = SimpleNamespace()
-        engine.guidance = SimpleNamespace(update=lambda _aircraft, _dt: None)
-        engine._restore_shared_waypoint_speeds = lambda _traffic: None
-        engine._apply_shared_waypoint_separation = lambda _traffic: None
-        engine._detect_shared_waypoint_conflicts = lambda _traffic: None
-        engine._enforce_predictive_separation = lambda _traffic: None
-        engine._record_route_following_actions = lambda _traffic: None
-        engine._prune_approach_reservations = lambda: None
-        with patch("app.simulation.engine.apply_arrival_separation"):
-            engine.update(1.0)
-        self.assertEqual(aircraft.departure_climbout_minimum_ft, 540)
-        self.assertGreaterEqual(aircraft.target_altitude_ft, 540)
-        self.assertEqual(aircraft.target_vertical_speed_fpm, 2400)
-        self.assertLess(aircraft.altitude_ft, 540)
-        self.assertGreater(aircraft.altitude_ft, 20)
-        self.assertLess(aircraft.speed_kts, aircraft.target_speed_kts)
-        aircraft.assigned_node = "BB154"
-        aircraft.altitude_ft = 1000.0
-        aircraft.speed_kts = 250.0
-        engine._validate_departure_fix_constraints(aircraft)
-        self.assertTrue(aircraft.departure_constraint_checks["altitude:RWY27 climb-out"]["passed"])
-        self.assertTrue(aircraft.departure_constraint_checks["speed:BB154"]["passed"])
+        self.assertEqual(engine.manager.all(), [])
+        queue = engine.departure_queue.snapshot()
+        self.assertEqual(len(queue), 1)
+        self.assertEqual(queue[0]["callsign"], "TEST001")
+        self.assertEqual(queue[0]["state"], "QUEUED")
 
     def test_unmatched_destination_does_not_get_an_unrelated_route(self):
         engine = object.__new__(SimulationEngine)
@@ -162,7 +139,7 @@ class DepartureProfilesTests(unittest.TestCase):
         self.assertEqual(engine._departure_route_for("FRA")["route_id"], "004")
         self.assertIsNone(engine._departure_route_for("NOT-IN-ROUTE-NETWORK"))
 
-    def test_due_dxb_departure_spawns_on_runway_with_matching_profile(self):
+    def test_due_dxb_departure_is_queued_with_configured_sid(self):
         class Manager:
             def __init__(self):
                 self.aircraft = []
@@ -184,24 +161,18 @@ class DepartureProfilesTests(unittest.TestCase):
 
         engine = object.__new__(SimulationEngine)
         engine.manager = Manager()
+        engine.departure_queue = DepartureQueue()
         engine.scheduler = Scheduler()
         engine.traffic_manager = SimpleNamespace(active_wave=("LOW",), active_wave_capacity=5)
         engine.departure_routes = self.routes
         engine.departure_destination_map = load_departure_destination_map()
-        engine.departure_profiles = self.profiles
-        engine.departure_waypoints = {}
         engine.runway = SimpleNamespace(ident="27")
 
         engine.process_due_departures()
 
-        aircraft = engine.manager.all()[0]
-        self.assertEqual(aircraft.departure_route_id, "004")
-        self.assertEqual(aircraft.assigned_node, "RWY27")
-        self.assertEqual(aircraft.target_node, "BB154")
-        self.assertEqual(aircraft.state, "TAKEOFF_ROLL")
-        self.assertTrue(aircraft.on_ground)
-        self.assertTrue(aircraft.departure_profile_available)
-        self.assertEqual(engine.departure_diagnostics[0]["status"], "spawned_on_runway")
+        self.assertEqual(engine.manager.all(), [])
+        self.assertEqual(engine.departure_queue.snapshot()[0]["route_id"], "004")
+        self.assertEqual(engine.departure_diagnostics[0]["status"], "departure_queued")
 
 
 if __name__ == "__main__":

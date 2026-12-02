@@ -12,6 +12,9 @@ class NavigationGraph:
     def __init__(self):
 
         self.nodes = {}
+        # Optional metadata indexed by an undirected node pair. Neighbors stay
+        # the source of truth for existing graph operations.
+        self.connection_metadata = {}
 
     def add_node(
         self,
@@ -29,11 +32,17 @@ class NavigationGraph:
     def connect(
         self,
         a,
-        b
+        b,
+        metadata=None,
     ):
 
         self.nodes[a]["neighbors"].add(b)
         self.nodes[b]["neighbors"].add(a)
+        if metadata is not None:
+            pair = tuple(sorted((a, b), key=str))
+            entries = self.connection_metadata.setdefault(pair, [])
+            if metadata not in entries:
+                entries.append(dict(metadata))
 
     def get_node(
         self,

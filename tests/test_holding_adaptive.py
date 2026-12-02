@@ -80,16 +80,34 @@ class AdaptiveHoldingTests(unittest.TestCase):
         self.assertTrue(result["success"], result["message"])
         return manager, aircraft, manager.state_for(aircraft)
 
-    def test_hold_instruction_starts_with_exactly_one_circuit_even_if_caller_requests_more(self):
+    def test_hold_instruction_schedules_one_circuit_and_preserves_assignment(self):
         holding = load_holds()[0]
         aircraft, _, graph = aircraft_for(holding)
         manager = HoldingManager([deepcopy(holding)], graph)
         result = manager.apply_holding_route(aircraft, holding["id"], circuits=3)
         self.assertTrue(result["success"], result["message"])
         state = manager.state_for(aircraft)
-        self.assertEqual(state["requested_circuits"], 1)
+        self.assertEqual(state["requested_circuits"], 3)
         self.assertEqual(state["scheduled_circuits"], 1)
-        self.assertEqual(manager.holding_status(aircraft)["requested_circuits"], 1)
+        self.assertEqual(manager.holding_status(aircraft)["requested_circuits"], 3)
+
+    def test_two_assigned_circuits_and_failed_restoration_retry(self):
+        holding = load_holds()[0]
+        aircraft, _, graph = aircraft_for(holding)
+        manager = HoldingManager([holding], graph)
+        manager.apply_holding_route(aircraft, holding["id"], circuits=2)
+        state = manager.state_for(aircraft)
+        aircraft.route_index = state["next_circuit_end_index"]
+        manager.complete_holding_circuit(aircraft, lambda _: self.fail("premature release check"))
+        self.assertEqual(manager.holding_status(aircraft)["extra_circuits"], 0)
+        aircraft.route_index = state["next_circuit_end_index"]
+        safe = lambda _: {"safe": True, "approach_entry_index": 0, "approach_entry_node": "APP38"}
+        result = manager.complete_holding_circuit(aircraft, safe)
+        self.assertFalse(result["released"])
+        aircraft.assigned_node = state["rejoin_waypoint"]
+        result = manager.complete_holding_circuit(aircraft, safe)
+        self.assertTrue(result["released"])
+        self.assertEqual(result["completed_circuits"], 2)
 
     def test_one_completed_circuit_is_assessed_once_and_duplicate_boundary_call_is_ignored(self):
         holding = load_holds()[0]
@@ -119,7 +137,7 @@ class AdaptiveHoldingTests(unittest.TestCase):
             self.assertFalse(result.get("released", False))
             self.assertEqual(state["completed_circuits"], expected)
             self.assertEqual(aircraft.state, "HOLDING")
-        self.assertEqual(state["requested_circuits"], 4)
+        self.assertEqual(state["requested_circuits"], 1)
         self.assertEqual(state["scheduled_circuits"], 5)
         self.assertEqual(state["safety_exception_circuits"], 1)
         self.assertFalse(aircraft.approach_clearance)

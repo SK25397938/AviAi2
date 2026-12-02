@@ -1,1007 +1,1533 @@
 {
-    "001": {
-        "route_id": "001",
-        "name": "BETKU 3A",
-        "runway": "27",
-        "type": "DEPARTURE",
-        "vertical_climb_speed_fpm": 1500,
-        "waypoints": [
-            {
-                "name": "RWY27",
-                "latitude": 19.0887,
-                "longitude": 72.8679,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 540
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB154",
-                "latitude": 19.08705,
-                "longitude": 72.751211,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM560",
-                "latitude": 19.326281,
-                "longitude": 72.678494,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM561",
-                "latitude": 19.534554,
-                "longitude": 72.673177,
-                "altitude": {
-                    "type": "AT_OR_BELOW",
-                    "feet": 10000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM513",
-                "latitude": 19.954206,
-                "longitude": 72.662483,
-                "altitude": {
-                    "type": "AT_OR_BELOW",
-                    "feet": 16000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            }
-        ]
-    },
-    "002": {
-        "route_id": "002",
-        "name": "EXOLU 3A",
-        "runway": "27",
-        "type": "DEPARTURE",
-        "vertical_climb_speed_fpm": 1500,
-        "waypoints": [
-            {
-                "name": "RWY27",
-                "latitude": 19.0887,
-                "longitude": 72.8679,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 540
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB154",
-                "latitude": 19.08705,
-                "longitude": 72.751211,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM560",
-                "latitude": 19.326281,
-                "longitude": 72.678494,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM561",
-                "latitude": 19.534554,
-                "longitude": 72.673177,
-                "altitude": {
-                    "type": "AT_OR_BELOW",
-                    "feet": 10000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM513",
-                "latitude": 19.954206,
-                "longitude": 72.662483,
-                "altitude": {
-                    "type": "AT_OR_BELOW",
-                    "feet": 16000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            }
-        ]
-    },
-    "003": {
-        "route_id": "003",
-        "name": "ISRIS 3A",
-        "runway": "27",
-        "type": "DEPARTURE",
-        "vertical_climb_speed_fpm": 1500,
-        "waypoints": [
-            {
-                "name": "RWY27",
-                "latitude": 19.0887,
-                "longitude": 72.8679,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 540
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB154",
-                "latitude": 19.08705,
-                "longitude": 72.751211,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM560",
-                "latitude": 19.326281,
-                "longitude": 72.678494,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM561",
-                "latitude": 19.534554,
-                "longitude": 72.673177,
-                "altitude": {
-                    "type": "AT_OR_BELOW",
-                    "feet": 10000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM513",
-                "latitude": 19.954206,
-                "longitude": 72.662483,
-                "altitude": {
-                    "type": "AT_OR_BELOW",
-                    "feet": 16000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            }
-        ]
-    },
-    "004": {
-        "route_id": "004",
-        "name": "SAKUN 3A",
-        "runway": "27",
-        "type": "DEPARTURE",
-        "vertical_climb_speed_fpm": 1500,
-        "waypoints": [
-            {
-                "name": "RWY27",
-                "latitude": 19.0887,
-                "longitude": 72.8679,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 540
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB154",
-                "latitude": 19.08705,
-                "longitude": 72.751211,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM562",
-                "latitude": 19.220231,
-                "longitude": 72.456808,
-                "altitude": {
-                    "type": "AT_OR_BELOW",
-                    "feet": 9000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "SAKUN",
-                "latitude": 19.607483,
-                "longitude": 71.196914,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            }
-        ]
-    },
-    "005": {
-        "route_id": "005",
-        "name": "BISET 3A",
-        "runway": "27",
-        "type": "DEPARTURE",
-        "vertical_climb_speed_fpm": 1500,
-        "waypoints": [
-            {
-                "name": "RWY27",
-                "latitude": 19.0887,
-                "longitude": 72.8679,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 540
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB154",
-                "latitude": 19.08705,
-                "longitude": 72.751211,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM518",
-                "latitude": 19.156675,
-                "longitude": 72.097578,
-                "altitude": {
-                    "type": "AT_OR_BELOW",
-                    "feet": 13000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM519",
-                "latitude": 19.124714,
-                "longitude": 71.390231,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 22000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            }
-        ]
-    },
-    "006": {
-        "route_id": "006",
-        "name": "DARMI 3A",
-        "runway": "27",
-        "type": "DEPARTURE",
-        "vertical_climb_speed_fpm": 1500,
-        "waypoints": [
-            {
-                "name": "RWY27",
-                "latitude": 19.0887,
-                "longitude": 72.8679,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 1700
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB154",
-                "latitude": 19.08705,
-                "longitude": 72.751211,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB150",
-                "latitude": 18.895778,
-                "longitude": 72.6488,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 6000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB151",
-                "latitude": 18.504781,
-                "longitude": 72.697494,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 11000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM554",
-                "latitude": 18.265906,
-                "longitude": 72.731389,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 14000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM555",
-                "latitude": 18.191264,
-                "longitude": 72.43235,
-                "altitude": {
-                    "type": "BETWEEN",
-                    "min_feet": 20000,
-                    "max_feet": 23000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM508",
-                "latitude": 18.11505,
-                "longitude": 72.133114,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 23000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM510",
-                "latitude": 18.067539,
-                "longitude": 71.893572,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 23000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            }
-        ]
-    },
-    "007": {
-        "route_id": "007",
-        "name": "ERVIS 3A",
-        "runway": "27",
-        "type": "DEPARTURE",
-        "vertical_climb_speed_fpm": 1500,
-        "waypoints": [
-            {
-                "name": "RWY27",
-                "latitude": 19.0887,
-                "longitude": 72.8679,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 1700
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB154",
-                "latitude": 19.08705,
-                "longitude": 72.751211,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB150",
-                "latitude": 18.895778,
-                "longitude": 72.6488,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 6000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB151",
-                "latitude": 18.504781,
-                "longitude": 72.697494,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 11000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM554",
-                "latitude": 18.265906,
-                "longitude": 72.731389,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 14000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM555",
-                "latitude": 18.191264,
-                "longitude": 72.43235,
-                "altitude": {
-                    "type": "BETWEEN",
-                    "min_feet": 20000,
-                    "max_feet": 23000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM508",
-                "latitude": 18.11505,
-                "longitude": 72.133114,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 23000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM509",
-                "latitude": 17.798444,
-                "longitude": 71.863981,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 23000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            }
-        ]
-    },
-    "008": {
-        "route_id": "008",
-        "name": "GUNDI 3A",
-        "runway": "27",
-        "type": "DEPARTURE",
-        "vertical_climb_speed_fpm": 1500,
-        "waypoints": [
-            {
-                "name": "RWY27",
-                "latitude": 19.0887,
-                "longitude": 72.8679,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 1700
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB154",
-                "latitude": 19.08705,
-                "longitude": 72.751211,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB150",
-                "latitude": 18.895778,
-                "longitude": 72.6488,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 6000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB151",
-                "latitude": 18.504781,
-                "longitude": 72.697494,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 11000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM554",
-                "latitude": 18.265906,
-                "longitude": 72.731389,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 14000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM555",
-                "latitude": 18.191264,
-                "longitude": 72.43235,
-                "altitude": {
-                    "type": "BETWEEN",
-                    "min_feet": 20000,
-                    "max_feet": 23000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM508",
-                "latitude": 18.11505,
-                "longitude": 72.133114,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 23000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM509",
-                "latitude": 17.798444,
-                "longitude": 71.863981,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 23000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            }
-        ]
-    },
-    "009": {
-        "route_id": "009",
-        "name": "AGELA 3A",
-        "runway": "27",
-        "type": "DEPARTURE",
-        "vertical_climb_speed_fpm": 1500,
-        "waypoints": [
-            {
-                "name": "RWY27",
-                "latitude": 19.0887,
-                "longitude": 72.8679,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 1700
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB154",
-                "latitude": 19.08705,
-                "longitude": 72.751211,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB150",
-                "latitude": 18.895778,
-                "longitude": 72.6488,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 6000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB151",
-                "latitude": 18.504781,
-                "longitude": 72.697494,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 11000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM554",
-                "latitude": 18.265906,
-                "longitude": 72.731389,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 14000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB152",
-                "latitude": 18.092092,
-                "longitude": 72.75845,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            }
-        ]
-    },
-    "010": {
-        "route_id": "010",
-        "name": "EPKOS 3A",
-        "runway": "27",
-        "type": "DEPARTURE",
-        "vertical_climb_speed_fpm": 1500,
-        "waypoints": [
-            {
-                "name": "RWY27",
-                "latitude": 19.0887,
-                "longitude": 72.8679,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 1700
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB154",
-                "latitude": 19.08705,
-                "longitude": 72.751211,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB150",
-                "latitude": 18.895778,
-                "longitude": 72.6488,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 6000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB151",
-                "latitude": 18.504781,
-                "longitude": 72.697494,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 11000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM554",
-                "latitude": 18.265906,
-                "longitude": 72.731389,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 14000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB152",
-                "latitude": 18.092092,
-                "longitude": 72.75845,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            }
-        ]
-    },
-    "011": {
-        "route_id": "011",
-        "name": "MABTA 3A",
-        "runway": "27",
-        "type": "DEPARTURE",
-        "vertical_climb_speed_fpm": 1500,
-        "waypoints": [
-            {
-                "name": "RWY27",
-                "latitude": 19.0887,
-                "longitude": 72.8679,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 1700
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB154",
-                "latitude": 19.08705,
-                "longitude": 72.751211,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB150",
-                "latitude": 18.895778,
-                "longitude": 72.6488,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 6000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB151",
-                "latitude": 18.504781,
-                "longitude": 72.697494,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 11000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM554",
-                "latitude": 18.265906,
-                "longitude": 72.731389,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 14000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB152",
-                "latitude": 18.092092,
-                "longitude": 72.75845,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            }
-        ]
-    },
-    "015": {
-        "route_id": "015",
-        "name": "NONEN 3A - KAPKO",
-        "runway": "27",
-        "type": "DEPARTURE",
-        "vertical_climb_speed_fpm": 1500,
-        "waypoints": [
-            {
-                "name": "RWY27",
-                "latitude": 19.0887,
-                "longitude": 72.8679,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 1700
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB154",
-                "latitude": 19.08705,
-                "longitude": 72.751211,
-                "altitude": {},
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB150",
-                "latitude": 18.895778,
-                "longitude": 72.6488,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 6000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "BB155",
-                "latitude": 18.720539,
-                "longitude": 72.670886,
-                "altitude": {
-                    "type": "BETWEEN",
-                    "min_feet": 11000,
-                    "max_feet": 12000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM557",
-                "latitude": 18.757989,
-                "longitude": 73.020133,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 15000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM503",
-                "latitude": 18.774561,
-                "longitude": 73.147575,
-                "altitude": {
-                    "type": "BETWEEN",
-                    "min_feet": 17000,
-                    "max_feet": 19000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "NM563",
-                "latitude": 18.992031,
-                "longitude": 73.346422,
-                "altitude": {
-                    "type": "AT_OR_ABOVE",
-                    "feet": 22000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            },
-            {
-                "name": "KAPKO",
-                "latitude": 19.76,
-                "longitude": 74.015833,
-                "altitude": {
-                    "type": "AT",
-                    "feet": 25000
-                },
-                "speed": {
-                    "type": "MAX",
-                    "knots": 250
-                }
-            }
-        ]
-    }
+  "001": {
+    "route_id": "001",
+    "name": "BETKU 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 540
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "NM560",
+        "latitude": 19.326281,
+        "longitude": 72.678494,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "NM561",
+        "latitude": 19.534554,
+        "longitude": 72.673177,
+        "altitude": {
+          "type": "AT_OR_BELOW",
+          "feet": 10000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "NM513",
+        "latitude": 19.954206,
+        "longitude": 72.662483,
+        "altitude": {
+          "type": "AT_OR_BELOW",
+          "feet": 16000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 350
+        }
+      },
+      {
+        "name": "NM517",
+        "latitude": 20.190483,
+        "longitude": 72.371725,
+        "altitude": {
+          "type": "AT",
+          "feet": 24000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "BETKU",
+        "latitude": 20.476172,
+        "longitude": 72.015733,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      }
+    ]
+  },
+  "002": {
+    "route_id": "002",
+    "name": "EXOLU 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 540
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "NM560",
+        "latitude": 19.326281,
+        "longitude": 72.678494,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "NM561",
+        "latitude": 19.534554,
+        "longitude": 72.673177,
+        "altitude": {
+          "type": "AT_OR_BELOW",
+          "feet": 10000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "NM513",
+        "latitude": 19.954206,
+        "longitude": 72.662483,
+        "altitude": {
+          "type": "AT_OR_BELOW",
+          "feet": 16000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 350
+        }
+      },
+      {
+        "name": "NM514",
+        "latitude": 20.025892,
+        "longitude": 72.363897,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 350
+        }
+      },
+      {
+        "name": "NM515",
+        "latitude": 20.070931,
+        "longitude": 72.175086,
+        "altitude": {
+          "type": "AT_OR_BELOW",
+          "feet": 22000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "NM516",
+        "latitude": 20.099486,
+        "longitude": 72.054878,
+        "altitude": {
+          "type": "AT",
+          "feet": 22000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "EXOLU",
+        "latitude": 20.213833,
+        "longitude": 71.569558,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      }
+    ]
+  },
+  "003": {
+    "route_id": "003",
+    "name": "ISRIS 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 540
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "NM560",
+        "latitude": 19.326281,
+        "longitude": 72.678494,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "NM561",
+        "latitude": 19.534554,
+        "longitude": 72.673177,
+        "altitude": {
+          "type": "AT_OR_BELOW",
+          "feet": 10000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "NM513",
+        "latitude": 19.954206,
+        "longitude": 72.662483,
+        "altitude": {
+          "type": "AT_OR_BELOW",
+          "feet": 16000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 350
+        }
+      },
+      {
+        "name": "ISRIS",
+        "latitude": 20.757972,
+        "longitude": 72.946303,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 350
+        }
+      }
+    ]
+  },
+  "004": {
+    "route_id": "004",
+    "name": "SAKUN 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 540
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "NM562",
+        "latitude": 19.220231,
+        "longitude": 72.456808,
+        "altitude": {
+          "type": "AT_OR_BELOW",
+          "feet": 9000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "SAKUN",
+        "project_profile_ceiling_ft": 28000,
+        "latitude": 19.607483,
+        "longitude": 71.196914,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      }
+    ]
+  },
+  "005": {
+    "route_id": "005",
+    "name": "BISET 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 540
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "NM518",
+        "latitude": 19.156675,
+        "longitude": 72.097578,
+        "altitude": {
+          "type": "AT_OR_BELOW",
+          "feet": 13000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM519",
+        "latitude": 19.124714,
+        "longitude": 71.390231,
+        "altitude": {
+          "type": "AT",
+          "feet": 22000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "NM520",
+        "latitude": 18.895428,
+        "longitude": 70.712442,
+        "altitude": {
+          "type": "AT",
+          "feet": 25000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "BISET",
+        "latitude": 18.389269,
+        "longitude": 69.301794,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      }
+    ]
+  },
+  "006": {
+    "route_id": "006",
+    "name": "DARMI 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 1700
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB150",
+        "latitude": 18.895778,
+        "longitude": 72.6488,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 6000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB151",
+        "latitude": 18.504781,
+        "longitude": 72.697494,
+        "altitude": {
+          "type": "AT",
+          "feet": 11000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM554",
+        "latitude": 18.265906,
+        "longitude": 72.731389,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 14000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM555",
+        "latitude": 18.191264,
+        "longitude": 72.43235,
+        "altitude": {
+          "type": "BETWEEN",
+          "min_feet": 20000,
+          "max_feet": 23000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "NM508",
+        "latitude": 18.11505,
+        "longitude": 72.133114,
+        "altitude": {
+          "type": "AT",
+          "feet": 23000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "NM510",
+        "latitude": 18.067539,
+        "longitude": 71.893572,
+        "altitude": {
+          "type": "AT",
+          "feet": 23000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "DARMI",
+        "latitude": 17.794875,
+        "longitude": 70.577461,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      }
+    ]
+  },
+  "007": {
+    "route_id": "007",
+    "name": "ERVIS 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 1700
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB150",
+        "latitude": 18.895778,
+        "longitude": 72.6488,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 6000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB151",
+        "latitude": 18.504781,
+        "longitude": 72.697494,
+        "altitude": {
+          "type": "AT",
+          "feet": 11000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM554",
+        "latitude": 18.265906,
+        "longitude": 72.731389,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 14000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM555",
+        "latitude": 18.191264,
+        "longitude": 72.43235,
+        "altitude": {
+          "type": "BETWEEN",
+          "min_feet": 20000,
+          "max_feet": 23000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "NM508",
+        "latitude": 18.11505,
+        "longitude": 72.133114,
+        "altitude": {
+          "type": "AT",
+          "feet": 23000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "NM509",
+        "latitude": 17.798444,
+        "longitude": 71.863981,
+        "altitude": {
+          "type": "AT",
+          "feet": 23000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "ERVIS",
+        "latitude": 17.09105,
+        "longitude": 72.053944,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      }
+    ]
+  },
+  "008": {
+    "route_id": "008",
+    "name": "GUNDI 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 1700
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB150",
+        "latitude": 18.895778,
+        "longitude": 72.6488,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 6000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB151",
+        "latitude": 18.504781,
+        "longitude": 72.697494,
+        "altitude": {
+          "type": "AT",
+          "feet": 11000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM554",
+        "latitude": 18.265906,
+        "longitude": 72.731389,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 14000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM555",
+        "latitude": 18.191264,
+        "longitude": 72.43235,
+        "altitude": {
+          "type": "BETWEEN",
+          "min_feet": 20000,
+          "max_feet": 23000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "NM508",
+        "latitude": 18.11505,
+        "longitude": 72.133114,
+        "altitude": {
+          "type": "AT",
+          "feet": 23000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "NM509",
+        "latitude": 17.798444,
+        "longitude": 71.863981,
+        "altitude": {
+          "type": "AT",
+          "feet": 23000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "GUNDI",
+        "latitude": 17.360192,
+        "longitude": 71.493456,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      }
+    ]
+  },
+  "009": {
+    "route_id": "009",
+    "name": "AGELA 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 1700
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB150",
+        "latitude": 18.895778,
+        "longitude": 72.6488,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 6000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB151",
+        "latitude": 18.504781,
+        "longitude": 72.697494,
+        "altitude": {
+          "type": "AT",
+          "feet": 11000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM554",
+        "latitude": 18.265906,
+        "longitude": 72.731389,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 14000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "BB152",
+        "latitude": 18.092092,
+        "longitude": 72.75845,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "BB153",
+        "latitude": 17.627228,
+        "longitude": 73.054822,
+        "altitude": {
+          "type": "AT",
+          "feet": 26000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 430
+        }
+      },
+      {
+        "name": "MABTA",
+        "latitude": 17.141333,
+        "longitude": 73.362667,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 430
+        }
+      },
+      {
+        "name": "EPKOS",
+        "latitude": 16.885556,
+        "longitude": 74.120278,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 430
+        }
+      },
+      {
+        "name": "AGELA",
+        "latitude": 16.606667,
+        "longitude": 75.465833,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 430
+        }
+      }
+    ]
+  },
+  "010": {
+    "route_id": "010",
+    "name": "EPKOS 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 1700
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB150",
+        "latitude": 18.895778,
+        "longitude": 72.6488,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 6000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB151",
+        "latitude": 18.504781,
+        "longitude": 72.697494,
+        "altitude": {
+          "type": "AT",
+          "feet": 11000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM554",
+        "latitude": 18.265906,
+        "longitude": 72.731389,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 14000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "BB152",
+        "latitude": 18.092092,
+        "longitude": 72.75845,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "BB153",
+        "latitude": 17.627228,
+        "longitude": 73.054822,
+        "altitude": {
+          "type": "AT",
+          "feet": 26000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 430
+        }
+      },
+      {
+        "name": "MABTA",
+        "latitude": 17.141333,
+        "longitude": 73.362667,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 430
+        }
+      },
+      {
+        "name": "EPKOS",
+        "latitude": 16.885556,
+        "longitude": 74.120278,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 430
+        }
+      }
+    ]
+  },
+  "011": {
+    "route_id": "011",
+    "name": "MABTA 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 1700
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB150",
+        "latitude": 18.895778,
+        "longitude": 72.6488,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 6000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB151",
+        "latitude": 18.504781,
+        "longitude": 72.697494,
+        "altitude": {
+          "type": "AT",
+          "feet": 11000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM554",
+        "latitude": 18.265906,
+        "longitude": 72.731389,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 14000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "BB152",
+        "latitude": 18.092092,
+        "longitude": 72.75845,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "BB153",
+        "latitude": 17.627228,
+        "longitude": 73.054822,
+        "altitude": {
+          "type": "AT",
+          "feet": 26000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 430
+        }
+      },
+      {
+        "name": "MABTA",
+        "latitude": 17.141333,
+        "longitude": 73.362667,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 430
+        }
+      }
+    ]
+  },
+  "015": {
+    "route_id": "015",
+    "name": "NONEN 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 1700
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB150",
+        "latitude": 18.895778,
+        "longitude": 72.6488,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 6000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB155",
+        "latitude": 18.720539,
+        "longitude": 72.670886,
+        "altitude": {
+          "type": "BETWEEN",
+          "min_feet": 11000,
+          "max_feet": 12000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM557",
+        "latitude": 18.757989,
+        "longitude": 73.020133,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 15000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM503",
+        "latitude": 18.774561,
+        "longitude": 73.147575,
+        "altitude": {
+          "type": "BETWEEN",
+          "min_feet": 17000,
+          "max_feet": 19000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 350
+        }
+      },
+      {
+        "name": "NM563",
+        "latitude": 18.992031,
+        "longitude": 73.346422,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 22000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "BB156",
+        "latitude": 19.110394,
+        "longitude": 73.447606,
+        "altitude": {
+          "type": "AT",
+          "feet": 25000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "KAKPO",
+        "latitude": 19.76,
+        "longitude": 74.015833,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "NM524",
+        "latitude": 20.0041,
+        "longitude": 74.6987,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "NONEN",
+        "latitude": 20.2959,
+        "longitude": 75.4951,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      }
+    ]
+  },
+  "016": {
+    "route_id": "016",
+    "name": "MELAX 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 1700
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB150",
+        "latitude": 18.895778,
+        "longitude": 72.6488,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 6000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB155",
+        "latitude": 18.720539,
+        "longitude": 72.670886,
+        "altitude": {
+          "type": "BETWEEN",
+          "min_feet": 11000,
+          "max_feet": 12000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM557",
+        "latitude": 18.757989,
+        "longitude": 73.020133,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 15000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM503",
+        "latitude": 18.774561,
+        "longitude": 73.147575,
+        "altitude": {
+          "type": "BETWEEN",
+          "min_feet": 17000,
+          "max_feet": 19000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 350
+        }
+      },
+      {
+        "name": "NM563",
+        "latitude": 18.992031,
+        "longitude": 73.346422,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 22000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "BB156",
+        "latitude": 19.110394,
+        "longitude": 73.447606,
+        "altitude": {
+          "type": "AT",
+          "feet": 25000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "KAKPO",
+        "latitude": 19.76,
+        "longitude": 74.015833,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "NM524",
+        "latitude": 20.0041,
+        "longitude": 74.6987,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "AAU",
+        "latitude": 19.8609,
+        "longitude": 75.4061,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "MELAX",
+        "latitude": 19.4986,
+        "longitude": 75.6324,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      }
+    ]
+  },
+  "012": {
+    "route_id": "012",
+    "name": "PPN 3A",
+    "runway": "27",
+    "type": "DEPARTURE",
+    "vertical_climb_speed_fpm": 1500,
+    "waypoints": [
+      {
+        "name": "RWY27",
+        "latitude": 19.0887,
+        "longitude": 72.8679,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 1700
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB154",
+        "latitude": 19.08705,
+        "longitude": 72.751211,
+        "altitude": {},
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB150",
+        "latitude": 18.8958,
+        "longitude": 72.6488,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 6000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 250
+        }
+      },
+      {
+        "name": "BB155",
+        "latitude": 18.7205,
+        "longitude": 72.6709,
+        "altitude": {
+          "type": "BETWEEN",
+          "min_feet": 11000,
+          "max_feet": 12000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM557",
+        "latitude": 18.758,
+        "longitude": 73.0201,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 15000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 300
+        }
+      },
+      {
+        "name": "NM503",
+        "latitude": 18.7746,
+        "longitude": 73.1476,
+        "altitude": {
+          "type": "BETWEEN",
+          "min_feet": 17000,
+          "max_feet": 19000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 350
+        }
+      },
+      {
+        "name": "DOGAP",
+        "latitude": 18.8092,
+        "longitude": 73.4167,
+        "altitude": {
+          "type": "AT_OR_ABOVE",
+          "feet": 21000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      },
+      {
+        "name": "PPN",
+        "latitude": 18.5846,
+        "longitude": 73.9124,
+        "altitude": {
+          "type": "AT",
+          "feet": 28000
+        },
+        "speed": {
+          "type": "MAX",
+          "knots": 400
+        }
+      }
+    ]
+  }
 }

@@ -4,24 +4,24 @@ from time import monotonic
 import math
 import json
 
-from app.intelligence.mistral import client as mistral_client
+from app.intelligence.mistral import client as groq_client
 from app.intelligence.mistral.parser import parse
 from app.intelligence.mistral.prompt import build_conflict_prompt
 
 
-class MistralController:
-    """Mistral advises on detected conflicts; deterministic safety is the fallback."""
+class GroqController:
+    """Groq advises on detected conflicts; deterministic safety is the fallback."""
 
     def __init__(self):
         self._lock = RLock()
         self._conflict_state = {}
-        self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="arrival-ai")
+        self._executor = ThreadPoolExecutor(max_workers=groq_client.MAX_CONCURRENCY, thread_name_prefix="arrival-ai")
         self._pending = {}
         self._operational_pending = {}
         self._operational_completed = {}
         self._futures = set()
-        self.max_pending_decisions = 2
-        self.request_timeout_seconds = 3.0
+        self.max_pending_decisions = groq_client.MAX_CONCURRENCY + groq_client.MAX_QUEUE
+        self.request_timeout_seconds = groq_client.REQUEST_TIMEOUT_SECONDS
 
     def operational_choice(self, decision_id, prompt, allowed_choices, snapshot,
                            deterministic_fallback, *, timeout_seconds=None):
@@ -35,9 +35,9 @@ class MistralController:
                 self._operational_completed.pop(decision_id, None)
             pending = self._operational_pending.get(decision_id)
             if pending is None:
-                if mistral_client.client is None:
+                if groq_client.client is None:
                     result = {"status": "decided", "choice": deterministic_fallback,
-                              "source": "deterministic_fallback", "reason": "Mistral client unavailable"}
+                              "source": "deterministic_fallback", "reason": "Groq client unavailable"}
                     self._remember_operational(decision_id, result, snapshot)
                     return dict(result)
                 if len(self._futures) >= self.max_pending_decisions:
@@ -46,7 +46,7 @@ class MistralController:
                     self._remember_operational(decision_id, result, snapshot)
                     return dict(result)
                 try:
-                    future = self._executor.submit(mistral_client.generate, prompt)
+                    future = self._executor.submit(groq_client.generate, prompt)
                     self._track_future(future)
                 except Exception as exc:
                     result = {"status": "decided", "choice": deterministic_fallback,
@@ -94,7 +94,7 @@ class MistralController:
                 if (not isinstance(choice, str) or choice not in pending["allowed"]
                         or not isinstance(data.get("reason"), str)):
                     raise ValueError("AI response did not contain an allowed choice and reason")
-                result = {"status": "decided", "choice": choice, "source": "Mistral",
+                result = {"status": "decided", "choice": choice, "source": "Groq",
                           "reason": data["reason"]}
             except Exception as exc:
                 result = {"status": "decided", "choice": deterministic_fallback,
@@ -123,6 +123,13 @@ class MistralController:
     def clear_operational_decision(self, decision_id):
         with self._lock:
             self._operational_completed.pop(decision_id, None)
+
+    def cancel_operational_decision(self, decision_id):
+        with self._lock:
+            self._operational_completed.pop(decision_id, None)
+            pending = self._operational_pending.pop(decision_id, None)
+            if pending:
+                pending["future"].cancel()
 
     @staticmethod
     def _operational_snapshot_matches(previous, current):
@@ -181,8 +188,8 @@ class MistralController:
                 "priority_callsign": priority_callsign,
                 "trailing_callsign": trailing_callsign,
             }
-            if mistral_client.client is None:
-                result = self._fallback_locked(key, conflict, holding_manager, "Mistral client unavailable")
+            if groq_client.client is None:
+                result = self._fallback_locked(key, conflict, holding_manager, "Groq client unavailable")
             elif len(self._futures) >= self.max_pending_decisions:
                 result = self._fallback_locked(
                     key, conflict, holding_manager, "AI decision concurrency limit reached"
@@ -217,7 +224,7 @@ class MistralController:
                         assignments.append(state)
                     conflict["active_holding_assignments"] = assignments
                     prompt = build_conflict_prompt(conflict)
-                    future = self._executor.submit(mistral_client.generate, prompt)
+                    future = self._executor.submit(groq_client.generate, prompt)
                     self._track_future(future)
                     self._pending[key] = {
                         "future": future, "started": monotonic(), "conflict": conflict,
@@ -300,7 +307,7 @@ class MistralController:
                     decision_conflict = dict(conflict)
                     decision_conflict["trailing_callsign"] = conflict.get("trailing_callsign") or self._priority_and_trailing_callsigns(conflict)[1]
                     result = self._apply_model_hold(decision, decision_conflict, holding_manager)
-                    result["decision_source"] = "Mistral"
+                    result["decision_source"] = "Groq"
                     result["validation_result"] = "accepted"
                     result["validation_reason"] = "Recommendation matched current conflict and holding constraints"
                     state = self._conflict_state.get(key, {})
@@ -327,7 +334,7 @@ class MistralController:
 
     @staticmethod
     def _snapshot_is_current(snapshot, conflict, holding_manager):
-        current = MistralController._snapshot(conflict)
+        current = GroqController._snapshot(conflict)
         if set(snapshot) != set(current):
             return False
         for callsign, before in snapshot.items():
@@ -348,30 +355,30 @@ class MistralController:
         involved = {str(ac.callsign): ac for ac in conflict["aircraft"]}
         selected = involved.get(decision["callsign"])
         if selected is None:
-            raise ValueError("Mistral selected an aircraft outside the detected conflict")
+            raise ValueError("Groq selected an aircraft outside the detected conflict")
         options = holding_manager.compatible_holding_options(selected, conflict["waypoint"])
         option = next((item for item in options
                        if str(item["holding_route_id"]) == decision["holding_route_id"]
                        and str(item["holding_fix"]).upper() == decision["holding_fix"].upper()), None)
         if option is None:
-            raise ValueError("Mistral selected a nonexistent or incompatible holding route")
+            raise ValueError("Groq selected a nonexistent or incompatible holding route")
         expected_rejoin = holding_manager.expected_rejoin_node(selected, decision["holding_route_id"])
         if (decision.get("rejoin_node") != expected_rejoin
                 or (expected_rejoin is not None and expected_rejoin not in selected.route)):
-            raise ValueError("Mistral selected a rejoin node other than the permanent route's next node")
+            raise ValueError("Groq selected a rejoin node other than the permanent route's next node")
 
         holding_route = holding_manager._holding_route_by_id(decision["holding_route_id"])
         altitude, speed = decision.get("altitude"), decision.get("speed")
         if altitude is not None:
-            lower = MistralController._flight_level(holding_route.get("lower_limit"))
-            upper = MistralController._flight_level(holding_route.get("upper_limit"))
+            lower = GroqController._flight_level(holding_route.get("lower_limit"))
+            upper = GroqController._flight_level(holding_route.get("upper_limit"))
             if ((lower is not None and altitude < lower) or (upper is not None and altitude > upper)):
-                raise ValueError("Mistral selected an altitude outside the configured holding limits")
+                raise ValueError("Groq selected an altitude outside the configured holding limits")
         maximum_speed = holding_route.get("max_speed_kt")
         if speed is not None and maximum_speed is not None and speed > maximum_speed:
-            raise ValueError("Mistral selected a speed above the configured holding limit")
+            raise ValueError("Groq selected a speed above the configured holding limit")
         applied = holding_manager.apply_holding_route(
-            selected, decision["holding_route_id"], circuits=1,
+            selected, decision["holding_route_id"], circuits=decision["hold_circuits"],
             preferred_level_ft=altitude,
         )
         if not applied.get("success"):
@@ -486,4 +493,6 @@ class MistralController:
                 for state in self._conflict_state.values()
             )
 
-mistral_controller = MistralController()
+MistralController = GroqController  # Compatibility for existing imports.
+mistral_controller = GroqController()
+groq_controller = mistral_controller

@@ -3,108 +3,165 @@ AIRCRAFT_PERFORMANCE = {
     # Airbus A320 family
     "A320": {
         "spawn_altitude_ft": 10000,
-        "spawn_speed_kts": 250
+        "spawn_speed_kts": 250,
+        "cruise_altitude_ft": 35000,
+        "max_cruise_altitude_ft": 39000,
+        "cruise_mach": 0.78,
     },
 
     # Airbus A350
     "A359": {
         "spawn_altitude_ft": 11000,
-        "spawn_speed_kts": 260
+        "spawn_speed_kts": 260,
+        "cruise_altitude_ft": 39000,
+        "max_cruise_altitude_ft": 43000,
+        "cruise_mach": 0.85,
     },
 
 
     # Boeing 737 family
     "B737": {
         "spawn_altitude_ft": 10000,
-        "spawn_speed_kts": 250
+        "spawn_speed_kts": 250,
+        "cruise_altitude_ft": 36000,
+        "max_cruise_altitude_ft": 41000,
+        "cruise_mach": 0.785,
     },
 
     "B737-700": {
         "spawn_altitude_ft": 10000,
-        "spawn_speed_kts": 250
+        "spawn_speed_kts": 250,
+        "cruise_altitude_ft": 36000,
+        "max_cruise_altitude_ft": 41000,
+        "cruise_mach": 0.785,
     },
 
     "B737-800": {
         "spawn_altitude_ft": 10000,
-        "spawn_speed_kts": 250
+        "spawn_speed_kts": 250,
+        "cruise_altitude_ft": 36000,
+        "max_cruise_altitude_ft": 41000,
+        "cruise_mach": 0.785,
     },
 
     "B737-900": {
         "spawn_altitude_ft": 10000,
-        "spawn_speed_kts": 250
+        "spawn_speed_kts": 250,
+        "cruise_altitude_ft": 36000,
+        "max_cruise_altitude_ft": 41000,
+        "cruise_mach": 0.785,
     },
 
     "B737-8": {
         "spawn_altitude_ft": 10000,
-        "spawn_speed_kts": 250
+        "spawn_speed_kts": 250,
+        "cruise_altitude_ft": 36000,
+        "max_cruise_altitude_ft": 41000,
+        "cruise_mach": 0.785,
     },
 
     "B737-9": {
         "spawn_altitude_ft": 10000,
-        "spawn_speed_kts": 250
+        "spawn_speed_kts": 250,
+        "cruise_altitude_ft": 36000,
+        "max_cruise_altitude_ft": 41000,
+        "cruise_mach": 0.785,
     },
 
     "B737-10": {
         "spawn_altitude_ft": 10000,
-        "spawn_speed_kts": 250
+        "spawn_speed_kts": 250,
+        "cruise_altitude_ft": 36000,
+        "max_cruise_altitude_ft": 41000,
+        "cruise_mach": 0.785,
     },
 
 
     # Boeing 787 Dreamliner
     "B788": {
         "spawn_altitude_ft": 11000,
-        "spawn_speed_kts": 260
+        "spawn_speed_kts": 260,
+        "cruise_altitude_ft": 39000,
+        "max_cruise_altitude_ft": 43000,
+        "cruise_mach": 0.85,
     },
 
     "B789": {
         "spawn_altitude_ft": 11000,
-        "spawn_speed_kts": 260
+        "spawn_speed_kts": 260,
+        "cruise_altitude_ft": 39000,
+        "max_cruise_altitude_ft": 43000,
+        "cruise_mach": 0.85,
     },
 
     "B78X": {
         "spawn_altitude_ft": 11000,
-        "spawn_speed_kts": 260
+        "spawn_speed_kts": 260,
+        "cruise_altitude_ft": 39000,
+        "max_cruise_altitude_ft": 43000,
+        "cruise_mach": 0.85,
     },
 
 
     # Boeing 777
     "B77W": {
         "spawn_altitude_ft": 12000,
-        "spawn_speed_kts": 270
+        "spawn_speed_kts": 270,
+        "cruise_altitude_ft": 39000,
+        "max_cruise_altitude_ft": 43100,
+        "cruise_mach": 0.84,
     },
 
     "B77F": {
         "spawn_altitude_ft": 12000,
-        "spawn_speed_kts": 270
+        "spawn_speed_kts": 270,
+        "cruise_altitude_ft": 39000,
+        "max_cruise_altitude_ft": 43100,
+        "cruise_mach": 0.84,
     },
 
     "B77L": {
         "spawn_altitude_ft": 12000,
-        "spawn_speed_kts": 270
+        "spawn_speed_kts": 270,
+        "cruise_altitude_ft": 39000,
+        "max_cruise_altitude_ft": 43100,
+        "cruise_mach": 0.84,
     },
 
 
     # Boeing 747
     "B744": {
         "spawn_altitude_ft": 13000,
-        "spawn_speed_kts": 270
+        "spawn_speed_kts": 270,
+        "cruise_altitude_ft": 37000,
+        "max_cruise_altitude_ft": 45100,
+        "cruise_mach": 0.85,
     },
 
     "B748": {
         "spawn_altitude_ft": 13000,
-        "spawn_speed_kts": 270
+        "spawn_speed_kts": 270,
+        "cruise_altitude_ft": 37000,
+        "max_cruise_altitude_ft": 45100,
+        "cruise_mach": 0.85,
     },
 
     "B748F": {
         "spawn_altitude_ft": 13000,
-        "spawn_speed_kts": 270
+        "spawn_speed_kts": 270,
+        "cruise_altitude_ft": 37000,
+        "max_cruise_altitude_ft": 45100,
+        "cruise_mach": 0.85,
     },
 
 
     # Airbus A380
     "A388": {
         "spawn_altitude_ft": 13000,
-        "spawn_speed_kts": 270
+        "spawn_speed_kts": 270,
+        "cruise_altitude_ft": 37000,
+        "max_cruise_altitude_ft": 43000,
+        "cruise_mach": 0.85,
     }
 
 }
@@ -135,6 +192,12 @@ def get_aircraft_performance(
     result = dict(AIRCRAFT_PERFORMANCE.get(
         canonical, {"spawn_altitude_ft": 10000, "spawn_speed_kts": 250}
     ))
+    # Scheduled fleet types without dedicated spawn profiles. Keep their
+    # existing initialization and use conservative simulator cruise levels.
+    if canonical in {"A330-300", "A330-800", "A330-900"}:
+        result.update(cruise_altitude_ft=37000, max_cruise_altitude_ft=39000, cruise_mach=0.82)
+    elif canonical in {"A321", "A321LR"}:
+        result.update(cruise_altitude_ft=35000, max_cruise_altitude_ft=39000, cruise_mach=0.78)
     result["minimum_arrival_speed_kts"] = MINIMUM_ARRIVAL_SPEED_KTS.get(
         aircraft_type, MINIMUM_ARRIVAL_SPEED_KTS.get(canonical, 170)
     )
