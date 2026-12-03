@@ -4,13 +4,15 @@
 
 ### Autonomous Aviation Intelligence & Airport Simulation
 
-**An AI-powered airport digital twin that simulates aircraft operations, coordinates arrival traffic, predicts conflicts, manages holding patterns and dynamically allocates approach clearances.**
+**An AI-powered airport digital twin that simulates aircraft operations, coordinates arrival traffic, predicts conflicts, manages holding patterns, dynamically allocates approach clearances and coordinates runway operations.**
 
 ![Python](https://img.shields.io/badge/Python-3.x-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white)
 ![MapLibre](https://img.shields.io/badge/MapLibre-maps-396CB2)
 ![Groq](https://img.shields.io/badge/LLM-Groq-FF7000)
 ![Redis](https://img.shields.io/badge/State-Redis-DC382D?logo=redis&logoColor=white)
+![WebSockets](https://img.shields.io/badge/Realtime-WebSockets-4A154B)
+![Tests](https://img.shields.io/badge/tests-pytest%20%2B%20JS-brightgreen)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 **Current airport implementation:** Chhatrapati Shivaji Maharaj International Airport (VABB), Mumbai
@@ -22,26 +24,31 @@
 ## Table of Contents
 
 1. [Project Overview](#1-project-overview)
-2. [System Architecture](#2-system-architecture)
-3. [VABB Airport Digital Twin](#3-vabb-airport-digital-twin)
-4. [Arrival Route Network](#4-arrival-route-network)
-5. [Holding Pattern Network](#5-holding-pattern-network)
-6. [Dynamic Approach Allocation](#6-dynamic-approach-allocation)
-7. [Arrival Fallback Navigation](#7-arrival-fallback-navigation)
-8. [Multi-Level Holding and Fairness](#8-multi-level-holding-and-fairness)
-9. [Predictive Conflict Detection and Separation](#9-predictive-conflict-detection-and-separation)
-10. [Aircraft Navigation and Physics](#10-aircraft-navigation-and-physics)
-11. [Hybrid AI and Deterministic Control](#11-hybrid-ai-and-deterministic-control)
-12. [Test Mode and Simulation Isolation](#12-test-mode-and-simulation-isolation)
-13. [Real-Time Operational Dashboard](#13-real-time-operational-dashboard)
-14. [Technology Stack](#14-technology-stack)
-15. [Project Structure](#15-project-structure)
-16. [Installation and Setup](#16-installation-and-setup)
-17. [Testing](#17-testing)
-18. [Development Roadmap](#18-development-roadmap)
-19. [Project Scope and Safety](#19-project-scope-and-safety)
-20. [References](#20-references)
-21. [Author](#21-author)
+2. [Recent Development Highlights](#2-recent-development-highlights)
+3. [System Architecture](#3-system-architecture)
+4. [VABB Airport Digital Twin](#4-vabb-airport-digital-twin)
+5. [Airway Network and Cruise Routing](#5-airway-network-and-cruise-routing)
+6. [Arrival Route Network](#6-arrival-route-network)
+7. [Holding Pattern Network](#7-holding-pattern-network)
+8. [Dynamic Approach Allocation](#8-dynamic-approach-allocation)
+9. [Arrival Fallback Navigation](#9-arrival-fallback-navigation)
+10. [Multi-Level Holding and Fairness](#10-multi-level-holding-and-fairness)
+11. [Predictive Conflict Detection and Separation](#11-predictive-conflict-detection-and-separation)
+12. [Runway Operations and Departure Queue](#12-runway-operations-and-departure-queue)
+13. [Aircraft Navigation and Physics](#13-aircraft-navigation-and-physics)
+14. [Hybrid AI and Deterministic Control](#14-hybrid-ai-and-deterministic-control)
+15. [Simulation Engine and Real-Time Architecture](#15-simulation-engine-and-real-time-architecture)
+16. [Synthetic Traffic Generation](#16-synthetic-traffic-generation)
+17. [Test Mode and Simulation Isolation](#17-test-mode-and-simulation-isolation)
+18. [Real-Time Operational Dashboard](#18-real-time-operational-dashboard)
+19. [Technology Stack](#19-technology-stack)
+20. [Project Structure](#20-project-structure)
+21. [Installation and Setup](#21-installation-and-setup)
+22. [Testing](#22-testing)
+23. [Development Roadmap and Current Direction](#23-development-roadmap-and-current-direction)
+24. [Project Scope and Safety](#24-project-scope-and-safety)
+25. [References](#25-references)
+26. [Author](#26-author)
 
 ---
 
@@ -49,9 +56,9 @@
 
 AviAi is an autonomous aviation intelligence and air traffic control simulation platform that models the operational complexity of a modern airport and its surrounding terminal airspace.
 
-Rather than being a conventional flight tracker, AviAi creates a continuously evolving simulation in which aircraft follow configured airport routes, interact with AI-driven controllers, receive dynamic traffic instructions, enter holding patterns and progress towards approach clearance.
+Rather than being a conventional flight tracker, AviAi creates a continuously evolving simulation in which aircraft follow configured airport routes, interact with AI-driven controllers, receive dynamic traffic instructions, enter holding patterns, progress towards approach clearance and share runways with departing traffic.
 
-Increasing air traffic makes arrival sequencing, shared navigation fixes, approach allocation, holding and aircraft separation harder to coordinate. AviAi addresses this with a **hybrid architecture**: an LLM *recommends* operational actions, while deterministic navigation, physics, trajectory prediction and safety validation *decide whether they are allowed*.
+Increasing air traffic makes arrival sequencing, shared navigation fixes, approach allocation, holding, runway coordination and aircraft separation harder to manage. AviAi addresses this with a **hybrid architecture**: an LLM *recommends* operational actions, while deterministic navigation, physics, trajectory prediction and safety validation *decide whether they are allowed*.
 
 ### Core capabilities
 
@@ -74,9 +81,17 @@ mindmap
       Predictive conflict detection
       Separation management
       Deterministic validation
+    Airport Operations
+      Runway occupancy tracking
+      FIFO departure queue
+      Takeoff clearance lifecycle
+    Airspace
+      Verified airway network
+      Bidirectional cruise traffic
+      Airway transitions
     Simulation
       Aircraft physics
-      Aircraft-specific navigation
+      Centralized publisher
       Isolated Test Mode
     Visualization
       MapLibre map
@@ -86,7 +101,23 @@ mindmap
 
 ---
 
-## 2. System Architecture
+## 2. Recent Development Highlights
+
+A summary of the latest improvements. Each area is described in detail in its own section.
+
+| Area | What changed | Details |
+|---|---|---|
+| 🛣️ **Airway network** | Expanded verified airway connections, connected transitions via shared fixes, bidirectional cruise routing, endpoint validation | [Section 5](#5-airway-network-and-cruise-routing) |
+| 🧠 **AI ATC intelligence** | Broader decision coverage, richer context inputs, `gpt-oss-120b` primary / `gpt-oss-20b` fallback, event-triggered calls, queueing and retries | [Section 14](#14-hybrid-ai-and-deterministic-control) |
+| 🎯 **Predictive separation** | ETA-based analysis at shared fixes, speed reduction before holding, smarter hold activation and release | [Section 11](#11-predictive-conflict-detection-and-separation) |
+| 🛫 **Runway operations** | Occupancy tracking, FIFO queue, clearance revoke and reissue, persistent Tower command history | [Section 12](#12-runway-operations-and-departure-queue) |
+| ⚙️ **Real-time engine** | Central simulation publisher, one-second physics steps, pause and resume, reusable map markers, rolling command feed | [Section 15](#15-simulation-engine-and-real-time-architecture) |
+| 🚦 **Traffic generation** | Independent audit of arrivals, departures and cruise over a controlled 3,600 s run, OpenSky disabled by default | [Section 16](#16-synthetic-traffic-generation) |
+| ✅ **Testing** | Regression coverage for airways, cursors, holding, runway clearance, publisher and frontend | [Section 22](#22-testing) |
+
+---
+
+## 3. System Architecture
 
 AviAi separates operational intelligence, AI recommendations, simulation execution and visualization into distinct layers.
 
@@ -96,13 +127,14 @@ flowchart TB
         MAP["MapLibre Simulation Map"]
         DASH["Airport Dashboard"]
         AIRCRAFT["Aircraft Inspector"]
-        LOG["ATC Decision Logs"]
+        LOG["ATC Decision Logs and Command Feed"]
         TEST["Test Mode"]
     end
 
     subgraph API["Backend API"]
         FASTAPI["FastAPI"]
-        WS["WebSocket State Streaming"]
+        PUB["Centralized Simulation Publisher"]
+        WS["WebSocket Snapshot Streaming"]
         SESSION["Simulation Session Management"]
     end
 
@@ -112,6 +144,8 @@ flowchart TB
         NAV["Navigation and Guidance"]
         HOLD["Holding Manager"]
         ALLOC["Approach Allocator"]
+        RWY["Runway and Departure Queue"]
+        TRAFFIC["Traffic Generation"]
     end
 
     subgraph INTEL["Aviation Intelligence"]
@@ -129,10 +163,10 @@ flowchart TB
     end
 
     subgraph DATA["Aviation Data"]
-        ROUTES["Arrival and Departure Routes"]
+        ROUTES["Arrival, Departure and Airway Routes"]
         FIXES["Navigation Waypoints"]
         HOLDS["Holding Route Definitions"]
-        STATE["Aircraft and Reservation State"]
+        STATE["Aircraft, Reservation and Tower History State"]
     end
 
     UI <--> API
@@ -148,11 +182,13 @@ flowchart TB
 | Component | Responsibility |
 |---|---|
 | **FastAPI** | Backend endpoints and operational APIs |
-| **WebSockets** | Real-time aircraft and simulation state |
+| **Simulation Publisher** | Single owner of world advancement; produces snapshots for all clients |
+| **WebSockets** | Real-time aircraft and simulation state delivery |
 | **Simulation World** | Active aircraft and simulation lifecycle |
 | **Aircraft Physics** | Position, velocity, heading, speed and altitude |
-| **Navigation Guidance** | Waypoint progression and route following |
+| **Navigation Guidance** | Waypoint progression, route following and cursor synchronization |
 | **Arrival Intelligence** | Arrival sequencing and approach decisions |
+| **Tower Intelligence** | Runway occupancy, takeoff clearance and command history |
 | **Holding Manager** | Holding entry, circuits, release and rejoin |
 | **Approach Allocator** | Approach selection and reservation ownership |
 | **Conflict Detection** | Predicted traffic separation |
@@ -162,12 +198,13 @@ flowchart TB
 
 ---
 
-## 3. VABB Airport Digital Twin
+## 4. VABB Airport Digital Twin
 
 AviAi models the navigation environment around Mumbai Airport using structured aviation navigation data. The digital twin includes:
 
 - Airport navigation waypoints
 - Configured arrival route geometry
+- Verified en-route airway segments
 - Approach entry points
 - Published holding fixes
 - Simulation-generated (synthetic) holding fixes
@@ -181,6 +218,7 @@ AviAi models the navigation environment around Mumbai Airport using structured a
 |---|---|
 | Aircraft | Positions and callsign labels |
 | Routes | Active arrival and departure routes |
+| Airways | Configured airways (visualization set) |
 | Fixes | Navigation fixes and waypoint labels |
 | Approach | Approach entry markers |
 | Holding | Holding pattern geometry |
@@ -190,7 +228,59 @@ AviAi models the navigation environment around Mumbai Airport using structured a
 
 ---
 
-## 4. Arrival Route Network
+## 5. Airway Network and Cruise Routing
+
+AviAi's airway network has been expanded so the simulation can generate, interpret and manage aircraft routes across the configured Mumbai FIR airspace.
+
+### Capabilities
+
+- Additional **verified airway connections** and navigation fixes
+- **Connected airway transitions** using validated shared fixes
+- **Bidirectional cruise traffic** across eligible airways
+- Improved **route continuity** when aircraft move between connected airways
+- Support for **terminal airway connections** and short airway segments
+- Improved **route cursor synchronization**, so aircraft follow the correct active waypoint after route changes
+- **Airway endpoint validation**, preventing spawns at invalid or disconnected locations
+- Handling of airway continuation, including the **N571 → V2** transition (DOGET departures on N571 join V2 at SUGID)
+- A clear separation between airways **available for map visualization** and those **eligible for cruise traffic spawning**
+
+> The configured network supports the project's **verified airway set**. It does not attempt to represent every airway in the Mumbai FIR.
+
+### Cruise airways and endpoint pairs
+
+Cruise traffic spawns from verified, source-ordered geometry. Every route edge must exist before an airway is used.
+
+| Airway | Forward endpoint | Reverse endpoint |
+|---|---|---|
+| V1 | KARKU | BBB |
+| W14 | EXOLU | TAXUN |
+| G450 | TAMID | ORLID |
+| A474 | BODAR | MURUS |
+| B459 | BBB | CLAVA |
+| P751 | ANGAL | BBB |
+| N571 | AGELA | DOGET |
+
+Shared fixes can be endpoints on one airway and intermediate fixes on another.
+
+```mermaid
+flowchart LR
+    classDef ok fill:#d4edda,stroke:#1e8449,color:#000
+    classDef bad fill:#f8d7da,stroke:#c0392b,color:#000
+
+    A["Verified airway data"] --> B["Validate endpoints<br/>and route edges"]
+    B -->|valid| C["Eligible for cruise spawning"]:::ok
+    B -->|invalid or disconnected| D["Rejected: no spawn"]:::bad
+    C --> E["Spawn at selected end<br/>(forward / reverse)"]
+    E --> F["Follow airway"]
+    F --> G{"Connected airway<br/>at shared fix?"}
+    G -->|Yes| H["Transition and<br/>sync route cursor"]
+    H --> F
+    G -->|No| I["Continue to airway end"]
+```
+
+---
+
+## 6. Arrival Route Network
 
 The active arrival route identifiers are **001–014**. A route ID identifies an *arrival route*; it is distinct from a *holding route ID* such as `H-GUTMU` or `H-BB263-SYN`. The two must never be treated as interchangeable.
 
@@ -260,11 +350,11 @@ Multiple aircraft may approach the same fix from different routes (for example `
 - Predicted horizontal and vertical separation
 - Current holding and approach assignments
 
-The system can intervene *before* aircraft reach a shared fix through speed adjustment, altitude management, holding or resequencing.
+The system can intervene *before* aircraft reach a shared fix through speed adjustment, altitude management, holding or resequencing (see [Section 11](#11-predictive-conflict-detection-and-separation)).
 
 ---
 
-## 5. Holding Pattern Network
+## 7. Holding Pattern Network
 
 AviAi supports **five published** and **four synthetic** holding definitions for VABB, distributing arrival traffic across multiple locations instead of concentrating it at one fix.
 
@@ -308,9 +398,20 @@ Each holding definition carries:
 
 Entry geometry is **not** identical for all arrivals. For example, GUTMU supports direct entries from EXOLU and IPNIB, while AKTOD has multiple arrival-specific entries and identifies SUGID as a parallel entry near a sector edge. The holding manager must use the configured entry mapping rather than assume every aircraft can enter every hold directly.
 
+Holding entry transitions are **route-aware**: they are selected from the aircraft's inbound direction rather than a single fixed entry.
+
+### Holding activation
+
+Holding is not triggered as early as possible. The system:
+
+1. Tries **speed reduction first**, where it can provide sufficient separation without crossing the configured minimum speed floor.
+2. Activates a hold only when predicted separation cannot be maintained through available speed adjustments.
+3. Handles **unavailable or incompatible** holding routes by rejecting them and evaluating alternatives.
+4. Synchronizes the **active route, route cursor, assigned waypoint and clearance target** at activation.
+
 ### Holding release and route rejoin
 
-After a hold is assigned, AviAi synchronizes the holding state with navigation guidance. The aircraft follows the configured entry transition and geometry, tracks completed circuits and reassesses approach availability. The `route_after_hold` field defines the downstream sequence:
+After a hold is assigned, AviAi synchronizes the holding state with navigation guidance. The aircraft follows the configured entry transition and geometry, tracks completed circuits and reassesses approach availability. Aircraft resume their route when the required separation conditions are satisfied. The `route_after_hold` field defines the downstream sequence:
 
 | Hold | Rejoin sequence |
 |---|---|
@@ -328,7 +429,7 @@ The holding manager handles: fix selection, route selection, aircraft-specific e
 
 ---
 
-## 6. Dynamic Approach Allocation
+## 8. Dynamic Approach Allocation
 
 AviAi has three configured approach entries:
 
@@ -408,7 +509,7 @@ Reservations must stay consistent with actual aircraft state. A cleared aircraft
 
 ---
 
-## 7. Arrival Fallback Navigation
+## 9. Arrival Fallback Navigation
 
 When no compatible approach entry can be safely allocated, AviAi uses global fallback candidates:
 
@@ -454,7 +555,7 @@ The mechanism is meant to prevent route-end loops while preserving the priority 
 
 ---
 
-## 8. Multi-Level Holding and Fairness
+## 10. Multi-Level Holding and Fairness
 
 As traffic density rises, AviAi distributes suitable aircraft across compatible holding fixes and altitude levels instead of stacking everything at one location.
 
@@ -523,9 +624,21 @@ flowchart LR
 
 ---
 
-## 9. Predictive Conflict Detection and Separation
+## 11. Predictive Conflict Detection and Separation
 
-AviAi predicts conflicts by analysing trajectories and expected positions at shared navigation fixes and approach merges. It considers shared route fixes, predicted arrival times, distance to target waypoint, heading and speed, horizontal and vertical separation, approach entry occupancy, holding assignments, and speed/altitude interventions.
+AviAi identifies potential conflicts **before** aircraft reach critical points in their routes, by analysing trajectories and expected positions at shared navigation fixes and approach merges.
+
+### What is evaluated
+
+- Shared route fixes and intersecting traffic streams
+- **ETA-based separation analysis**: estimated spacing at future route intersections
+- Distance to target waypoint, heading and speed
+- Horizontal and vertical separation
+- Conflicts between different arrival streams
+- Approach entry occupancy and holding assignments
+- Speed and altitude interventions
+
+Grounded aircraft are **excluded** from airborne predictive separation calculations.
 
 ### Conflict-resolution lifecycle
 
@@ -558,6 +671,15 @@ flowchart TD
     O --> G
 ```
 
+### Intervention priority
+
+1. **Speed reduction** — preferred when it provides sufficient separation without crossing the configured minimum speed floor.
+2. **Altitude management** — where vertical separation can be established.
+3. **Holding** — only when predicted separation cannot be maintained through available speed adjustments.
+4. **Approach resequencing** — when approach entry availability changes.
+
+The system continues to use deterministic conflict detection and validation so that an AI response can never override an identified safety constraint.
+
 ### Horizontal separation
 
 AviAi uses a **6 NM** horizontal separation requirement as a conservative *project configuration*. It is not a universal real-world ATC minimum.
@@ -584,7 +706,54 @@ The system does **not** assume that different holding fixes automatically guaran
 
 ---
 
-## 10. Aircraft Navigation and Physics
+## 12. Runway Operations and Departure Queue
+
+Runway operations coordinate arriving and departing aircraft, with full visibility into runway decisions.
+
+### Capabilities
+
+- Runway **occupancy tracking** and departure sequencing
+- **FIFO** departure queue management
+- Takeoff clearance handling when runway availability changes
+- Takeoff clearance **revocation and reissue** when arrival priority requires the runway
+- Tracking of aircraft transitioning from **waiting status to takeoff roll**
+- **Persistent Tower command history** for important runway events (takeoff clearances, revocations, reissues and takeoff roll events, with aircraft and runway information), preserved even after an aircraft leaves the active simulation
+- Tower **readback** handling that separates explicit altitude clearances from temporary predictive-separation adjustments
+
+### Departure lifecycle
+
+```mermaid
+sequenceDiagram
+    participant Q as Departure Queue (FIFO)
+    participant T as Tower
+    participant R as Runway
+    participant A as Arriving Aircraft
+
+    Q->>Q: Stage FIFO head at configured H10
+    Q->>T: Request takeoff authorization
+    T-->>Q: Authorization granted
+    Note over Q,R: Wait 3 s, then recheck runway ownership
+    Q->>R: Move to threshold
+
+    alt Arrival needs the runway
+        A->>T: Arrival priority
+        T-->>Q: Revoke takeoff clearance
+        T->>T: Record revocation in command history
+        T-->>Q: Reissue when runway is free
+        T->>T: Record reissue
+    end
+
+    Q->>R: Takeoff roll
+    R->>T: Liftoff, runway released
+    T->>T: Record takeoff roll event
+    Note over Q: Next FIFO head can stage after 2 s
+```
+
+`DepartureQueue.add` rejects duplicate callsigns. Runway occupancy gates takeoff directly.
+
+---
+
+## 13. Aircraft Navigation and Physics
 
 The engine moves aircraft through a closed-loop navigation and physics system covering waypoint progression and capture, heading guidance, turn transitions, speed and altitude control, vertical movement, holding navigation, approach transitions, route restoration after holding, and navigation cursor synchronization.
 
@@ -599,11 +768,11 @@ flowchart LR
     G --> A
 ```
 
-The system keeps the **active route, assigned waypoint, target node, heading and clearance state** synchronized. This matters most during holding activation, holding release and fallback route extension.
+The system keeps the **active route, assigned waypoint, route cursor, target node, heading and clearance state** synchronized. This matters most during airway transitions, holding activation, holding release and fallback route extension.
 
 ---
 
-## 11. Hybrid AI and Deterministic Control
+## 14. Hybrid AI and Deterministic Control
 
 The LLM **recommends**; deterministic components **validate and execute**.
 
@@ -642,13 +811,70 @@ sequenceDiagram
     end
 ```
 
-**Malformed, delayed or unavailable AI responses must never bypass deterministic safety validation.** Simulation-session identifiers also scope controller decisions so stale or cross-session decisions cannot affect the wrong aircraft.
+### Expanded decision coverage and context
+
+AI decision coverage now includes aircraft approaching **shared navigation fixes** and **intersecting traffic streams**, with improved coordination between arrival sequencing, traffic monitoring and holding decisions.
+
+Decision requests carry richer context: aircraft position, route, altitude, groundspeed, distance to navigation fixes and surrounding traffic. Prompts are structured and responses use explicit commands.
+
+### Model configuration and request management
+
+| Aspect | Behavior |
+|---|---|
+| **Primary model** | `openai/gpt-oss-120b` (Groq-hosted) |
+| **Fallback model** | `openai/gpt-oss-20b` (Groq-hosted) |
+| **Invocation** | Event-triggered, avoiding unnecessary model requests |
+| **Request control** | Deduplication, queue management, concurrency controls |
+| **Resilience** | Timeouts, retries and backoff |
+| **Unavailable AI** | Deterministic fallback behavior is retained |
+
+**Malformed, delayed or unavailable AI responses must never bypass deterministic safety validation.** Safety-critical validation and aircraft state management stay within the simulation engine rather than relying on model-generated decisions. Simulation-session identifiers also scope controller decisions so stale or cross-session decisions cannot affect the wrong aircraft.
 
 ---
 
-### Normal-session traffic generation audit
+## 15. Simulation Engine and Real-Time Architecture
 
-Each one-second simulation step calls `SimulationEngine.update` in `app/simulation/engine.py`. It processes arrivals, departure demand, the departure queue and then cruise generation before aircraft movement. Manual test sessions suspend normal generation. OpenSky defaults to disabled.
+The simulation architecture provides consistent aircraft updates and reliable synchronization between connected clients.
+
+### Centralized simulation publisher
+
+A single publisher advances the shared simulation world. Simulation updates are **separated from WebSocket snapshot delivery**, so multiple clients never independently advance the same world.
+
+```mermaid
+flowchart LR
+    P["Centralized Simulation Publisher"] -->|"1 s physics step"| W["Shared Simulation World"]
+    W --> S["Snapshot"]
+    S --> C1["WebSocket Client 1"]
+    S --> C2["WebSocket Client 2"]
+    S --> C3["WebSocket Client N"]
+```
+
+### Engine behavior
+
+- Simulation advancement is standardized around **one-second physics steps**
+- **Pause and resume** are retained; simulation speed controls were removed
+- Each step calls `SimulationEngine.update` in `app/simulation/engine.py`, which processes arrivals, departure demand, the departure queue and then cruise generation **before** aircraft movement
+- Snapshots show positions *after* movement
+
+### Frontend improvements
+
+- Fixed a WebSocket handler issue that prevented aircraft markers and the Active Traffic panel from updating
+- MapLibre markers are **reused**: existing instances are updated with new coordinates rather than recreated on every update
+- Repeated automatic map movements were removed, so users can pan and zoom without interference
+- Command-feed rendering reduces unnecessary DOM updates
+- Rolling command history is capped at **500 entries**
+
+---
+
+## 16. Synthetic Traffic Generation
+
+Traffic generation was audited and tested to understand the existing traffic flow and its effect on simulation capacity. Arrivals, departures and cruise were audited **independently**, covering spawn locations, route initialization, intervals, wave sizes and admission thresholds.
+
+- Manual test sessions suspend normal generation
+- External **OpenSky ingestion is disabled by default** (`OPENSKY_ENABLED=false`); synthetic generation runs independently of it
+- No traffic-volume increase was applied as part of the audit; the baseline is approximately **20 aircraft per hour** across arrivals, departures and cruise
+
+### Scheduler audit
 
 | Scheduler | Timing and eligibility | Position and initial state |
 |---|---|---|
@@ -656,11 +882,17 @@ Each one-second simulation step calls `SimulationEngine.update` in `app/simulati
 | Departures · `app/simulation/traffic_scheduler.py`, `TrafficScheduler.initialize_schedule` and `get_due_departures` | On fresh initialization, shuffle unscheduled parked aircraft, release the first immediately and spread the rest by random integer gaps of 55–115 s. Poll every tick. All due aircraft can queue together when the active count is below the wave and global caps. Turnaround after landing is 2,700–7,200 s. Completed departures recycle to waiting arrivals after 35–70 s. | `SimulationEngine.process_due_departures` matches destination to a configured runway-compatible SID. `DepartureQueue.add` rejects duplicate callsigns. `_stage_next_departure` materializes only the FIFO head, at configured H10, stationary at its runway-profile height or 20 ft. `_process_departure_queue` obtains Tower authorization, waits 3 s and rechecks runway ownership before moving to the threshold. An arrival can revoke authorization. At liftoff the runway is released and the next head can stage after 2 s. |
 | Cruise · `SimulationEngine._process_cruise_spawns`, `_cruise_route_for_airway` and `spawn_cruising_aircraft` | Independent 60 s timer. At capacity or without a usable route, keep the timer due and retry next tick. Round-robin over forward then reverse direction for V1, W14, G450, A474, B459, P751 and N571. Type rotation is A320, B737, A359, B788, B77W, B748 and A388. | Spawn at the selected end of verified source-ordered geometry. Every route edge must exist. Level is selected from type- and direction-compatible FL310–390 levels. Initial speed is the type's cruise Mach converted to TAS. DOGET departures on N571 still join V2 at SUGID. |
 
-The roster limit is 100. Its 81 configured entries seed 57 waiting arrivals and 24 parked departures in a fresh database. Arrival entry fixes are AKTIV, IPNIB, EXOLU, OPAKA, AGELA, BEDOL, EPKOS, BISET, DARMI, ERVIS, GUNDI, KABSO and SUGID. Arrivals select a waiting roster entry at random. There is no additional per-tick probability roll. The arrival wave count excludes STAR aircraft on final, while its global gate of 13 counts all active aircraft. Departure admission and cruise count all active aircraft for both gates. A queued departure can subsequently stage when the gates are full, so the observed active total can exceed 13. Approach reservations and holding capacity affect traffic residence time. Runway occupancy gates takeoff directly.
+### Roster and capacity
 
-Cruise endpoint pairs in forward/reverse order are KARKU/BBB, EXOLU/TAXUN, TAMID/ORLID, BODAR/MURUS, BBB/CLAVA, ANGAL/BBB and AGELA/DOGET respectively. Shared fixes can be endpoints on one airway and intermediate on another. The STAR profile interpolation calculates height only. Snapshots show positions after movement. Manual test arrivals can start at a selected configured waypoint with a uniquely resolved continuation and compatible profile.
+The roster limit is 100. Its 81 configured entries seed 57 waiting arrivals and 24 parked departures in a fresh database. Arrival entry fixes are AKTIV, IPNIB, EXOLU, OPAKA, AGELA, BEDOL, EPKOS, BISET, DARMI, ERVIS, GUNDI, KABSO and SUGID. Arrivals select a waiting roster entry at random. There is no additional per-tick probability roll.
 
-**Measured simulated hour.** An isolated fresh roster ran for 3,600 one-second engine updates with random seed 42 for traffic and departure scheduling, simulated wall time for database timers, and the remote model offline. Counts were recorded at aircraft insertion. Queued demand alone does not count as a spawn. The baseline and corrected runs yielded the same counts.
+The arrival wave count excludes STAR aircraft on final, while its global gate of 13 counts all active aircraft. Departure admission and cruise count all active aircraft for both gates. A queued departure can subsequently stage when the gates are full, so the observed active total can exceed 13. Approach reservations and holding capacity affect traffic residence time.
+
+The STAR profile interpolation calculates height only. Manual test arrivals can start at a selected configured waypoint with a uniquely resolved continuation and compatible profile.
+
+### Measured simulated hour
+
+An isolated fresh roster ran for 3,600 one-second engine updates with random seed 42 for traffic and departure scheduling, simulated wall time for database timers, and the remote model offline. Counts were recorded at aircraft insertion. Queued demand alone does not count as a spawn. The baseline and corrected runs yielded the same counts.
 
 | Metric | Arrivals | Departures | Cruise |
 |---|---:|---:|---:|
@@ -672,7 +904,9 @@ Cruise endpoint pairs in forward/reverse order are KARKU/BBB, EXOLU/TAXUN, TAMID
 
 Both runs logged four aircraft-update errors naming APP32, APP38 (twice) and APP25. The table includes those runs as observed. Persisted demand, timing, model decisions and traffic occupying the shared capacity can produce different hourly totals.
 
-## 12. Test Mode and Simulation Isolation
+---
+
+## 17. Test Mode and Simulation Isolation
 
 An isolated Test Mode supports controlled traffic experiments. Users select eligible arrival nodes on the map and spawn test aircraft with compatible route and navigation configurations.
 
@@ -709,7 +943,7 @@ flowchart TD
 
 ---
 
-## 13. Real-Time Operational Dashboard
+## 18. Real-Time Operational Dashboard
 
 The frontend uses MapLibre to visualize the simulation. Aircraft markers persist across updates, and the interface supports aircraft inspection, navigation visualization and operational monitoring.
 
@@ -727,27 +961,30 @@ The frontend uses MapLibre to visualize the simulation. Aircraft markers persist
 | Approach state | Arrival phase and clearance |
 | ATC instruction | Latest operational instruction |
 | Decision logs | Controller decisions and validation events |
+| Tower command history | Takeoff clearances, revocations, reissues and takeoff roll events |
+| Active Traffic panel | Live list of active aircraft |
 
 ---
 
-## 14. Technology Stack
+## 19. Technology Stack
 
 | Layer | Technologies |
 |---|---|
 | Backend | Python, FastAPI |
 | Frontend | HTML, CSS, JavaScript |
 | Interactive maps | MapLibre |
-| Real-time communication | WebSockets |
-| AI decision-making | Groq LLM |
+| Real-time communication | WebSockets, centralized simulation publisher |
+| AI decision-making | Groq LLM (`openai/gpt-oss-120b` primary, `openai/gpt-oss-20b` fallback) |
 | Simulation | Custom Python aircraft simulation engine |
-| Navigation | Configured routes and waypoint geometry |
+| Navigation | Configured routes, verified airways and waypoint geometry |
 | State management | Redis and in-memory simulation state |
 | Data processing | Python, NumPy, JSON |
+| External data | OpenSky ingestion (optional, disabled by default) |
 | Testing | Pytest and JavaScript test suites |
 
 ---
 
-## 15. Project Structure
+## 20. Project Structure
 
 ```text
 AviAi/
@@ -771,7 +1008,9 @@ AviAi/
 │   ├── simulation/
 │   │   ├── engine.py
 │   │   ├── world.py
-│   │   └── holding_manager.py
+│   │   ├── holding_manager.py
+│   │   ├── traffic_manager.py
+│   │   └── traffic_scheduler.py
 │   │
 │   └── parser/
 │
@@ -789,7 +1028,7 @@ AviAi/
 
 ---
 
-## 16. Installation and Setup
+## 21. Installation and Setup
 
 **1. Clone the repository**
 
@@ -828,6 +1067,7 @@ Create a `.env` file in the project root:
 
 ```env
 GROQ_API_KEY=
+OPENSKY_ENABLED=false
 ```
 
 Configure Redis and any other services according to your environment.
@@ -846,20 +1086,22 @@ Start the frontend with the project's configured development server, or serve it
 
 ---
 
-## 17. Testing
+## 22. Testing
 
-Regression tests cover simulation, navigation and intelligence components:
+Regression tests cover simulation, navigation, intelligence, runway and frontend components.
 
-- Approach entry allocation and reservation ownership
-- Recovery of committed approach reservations
-- Route-end approach allocation
-- Global fallback selection, reachability and geometry
-- DOGAP fallback exclusion
-- Duplicate route-extension prevention
-- Holding route compatibility, lifecycle and release validation
-- Route progression
-- Test Mode isolation
-- Simulation state management
+| Area | Coverage |
+|---|---|
+| **Approach allocation** | Entry allocation and reservation ownership; recovery of committed reservations; route-end allocation |
+| **Fallback navigation** | Global fallback selection, reachability and geometry; DOGAP exclusion; duplicate route-extension prevention |
+| **Airways** | Airway connectivity and transitions; bidirectional cruise routing; N571-to-V2 continuation |
+| **Route progression** | Route progression; route cursor synchronization |
+| **Holding** | Route compatibility, lifecycle and release validation; holding activation; predictive separation and holding release behavior |
+| **Runway operations** | Clearance, revocation and reissue scenarios; Tower command history persistence |
+| **Real-time engine** | Simulation publisher with multiple WebSocket clients; pause and resume; simulation state management |
+| **Frontend** | Aircraft marker updates; Active Traffic panel rendering; command-feed performance and rolling history limit |
+| **Test Mode** | Isolation from the normal simulation |
+| **Traffic generation** | Controlled-period audit; continued synthetic generation with OpenSky disabled |
 
 ```bash
 pytest tests/
@@ -869,7 +1111,21 @@ Report results against your actual local test run. Passing tests are **not** pro
 
 ---
 
-## 18. Development Roadmap
+## 23. Development Roadmap and Current Direction
+
+### Current focus
+
+- Expanding verified airway connectivity and route intelligence
+- Improving coordination between AI ATC decision-making and deterministic simulation logic
+- Strengthening predictive traffic separation and arrival sequencing
+- Improving holding pattern activation, monitoring and release
+- Enhancing runway coordination and departure queue management
+- Improving the reliability of the simulation engine and real-time frontend
+- Increasing confidence in traffic generation through controlled testing and validation
+
+The overall objective is an integrated aviation simulation platform in which aircraft navigation, traffic management, runway operations and AI-assisted ATC decisions operate together within a consistent airport environment.
+
+### Roadmap
 
 ```mermaid
 flowchart LR
@@ -901,17 +1157,17 @@ flowchart LR
 
 ---
 
-## 19. Project Scope and Safety
+## 24. Project Scope and Safety
 
 AviAi is an **experimental aviation simulation and research platform** for software development, simulation and exploration of AI-assisted aviation operations.
 
 It is **not a certified air traffic control system** and must **not** be used to issue real-world ATC instructions or replace qualified aviation personnel.
 
-Published navigation data and simulation-generated geometry must remain clearly distinguished. Synthetic holding patterns are for simulation purposes and do not represent authorized real-world procedures.
+Published navigation data and simulation-generated geometry must remain clearly distinguished. Synthetic holding patterns are for simulation purposes and do not represent authorized real-world procedures. The airway network covers the project's verified airway set only.
 
 ---
 
-## 20. References
+## 25. References
 
 These are reference material for the design rationale only:
 
@@ -921,7 +1177,7 @@ These are reference material for the design rationale only:
 
 ---
 
-## 21. Author
+## 26. Author
 
 **Subodh Koli**
 B.Tech, Artificial Intelligence & Data Science, SIES Graduate School of Technology
@@ -934,4 +1190,4 @@ Interests: AI Engineering, Autonomous Systems, Aviation Intelligence, Simulation
 
 ## Vision
 
-AviAi explores how autonomous intelligence, predictive analytics and digital twins can transform the simulation and coordination of complex airport operations: from individual aircraft navigation to multi-aircraft arrival sequencing, predictive separation and multi-level holding allocation, building an environment where traffic is continuously evaluated, intelligently coordinated and safely managed.
+AviAi explores how autonomous intelligence, predictive analytics and digital twins can transform the simulation and coordination of complex airport operations: from individual aircraft navigation to multi-aircraft arrival sequencing, predictive separation, runway coordination and multi-level holding allocation, building an environment where traffic is continuously evaluated, intelligently coordinated and safely managed.
