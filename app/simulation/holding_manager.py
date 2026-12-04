@@ -3,18 +3,22 @@ import math
 import time
 from threading import RLock
 
+from app.aircraft.aircraft_type import get_aircraft_performance
+
 
 class HoldingManager:
     MAX_PLANNED_CIRCUITS = 4
     ARC_SEGMENTS = 12
     BOUNDARY_DIAGNOSTIC_INTERVAL_SECONDS = 30.0
-    MIN_HOLD_VERTICAL_SEPARATION_FT = 1000.0
+    MIN_VERTICAL_SEPARATION_FT = 1000.0
+    MIN_HOLD_VERTICAL_SEPARATION_FT = MIN_VERTICAL_SEPARATION_FT
     PREFERRED_HOLD_VERTICAL_SEPARATION_FT = 2000.0
 
     def __init__(self, holding_routes, graph=None):
         if isinstance(holding_routes, dict):
             holding_routes = holding_routes.get("holding_routes", [])
         self.holding_routes = holding_routes if isinstance(holding_routes, list) else []
+        self.instruction_history = None
         self.graph = graph
         self.route_continuation_validator = None
         self._active_holds = {}
@@ -122,74 +126,133 @@ class HoldingManager:
             return levels
         return [float(level) for level in range(lower + 1000, upper + 1, 1000)]
 
-    @staticmethod
-    def _vertical_profile(aircraft, target_altitude_ft):
-        current = float(getattr(aircraft, "altitude_ft", target_altitude_ft) or 0)
-        target = float(target_altitude_ft)
-        current_rate = float(getattr(aircraft, "vertical_speed_fpm", 0) or 0)
-        raw_target_rate = getattr(aircraft, "target_vertical_speed_fpm", None)
-        has_target_rate = (isinstance(raw_target_rate, (int, float))
-                           and not isinstance(raw_target_rate, bool))
-        target_rate = (max(-1500.0, min(1500.0, float(raw_target_rate)))
-                       if has_target_rate else math.copysign(1500.0, target - current))
-        if target_rate * (target - current) <= 0:
-            target_rate = math.copysign(1500.0, target - current)
-        return current, current_rate, target, target_rate, has_target_rate
-
-    @classmethod
-    def _predicted_altitude(cls, aircraft, target_altitude_ft, seconds):
-        current, current_rate, target, target_rate, has_target_rate = cls._vertical_profile(
-            aircraft, target_altitude_ft
-        )
-        delta = target - current
-        if abs(delta) < 1.0:
-            return target
-        duration = max(0.0, float(seconds))
-        if not has_target_rate:
-            change = math.copysign(min(abs(delta), 1500.0 * duration / 60.0), delta)
-        else:
-            ramp = min(duration, abs(target_rate - current_rate) / 180.0)
-            ramp_end = current_rate + math.copysign(180.0 * ramp, target_rate - current_rate)
-            change = (current_rate + ramp_end) * 0.5 * ramp / 60.0
-            change += target_rate * max(0.0, duration - ramp) / 60.0
-            change = math.copysign(min(abs(delta), abs(change)), delta)
-        return min(max(current + change, min(current, target)), max(current, target))
-
     def _level_transition_is_safe(self, aircraft, target_level, other_states):
-        duration = 0.0
-        own_current = float(getattr(aircraft, "altitude_ft", target_level) or 0)
-        own_duration = abs(float(target_level) - own_current) / 1500.0 * 60.0
-        duration = max(duration, own_duration)
-        profiles = []
-        for state in other_states:
-            other = state["aircraft"]
-            other_target = float(state.get("target_holding_level_ft")
-                                 or state.get("assigned_holding_level_ft")
-                                 or getattr(other, "target_altitude_ft", getattr(other, "altitude_ft", 0)))
-            profiles.append((other, other_target))
-            other_current = float(getattr(other, "altitude_ft", other_target) or 0)
-            duration = max(duration, abs(other_target - other_current) / 1500.0 * 60.0)
-        horizon = int(math.ceil(min(1800.0, duration + 5.0)))
-        for other, other_target in profiles:
-            previous = (self._predicted_altitude(aircraft, target_level, 0.0)
-                        - self._predicted_altitude(other, other_target, 0.0))
-            for second in range(1, horizon + 1):
-                difference = (self._predicted_altitude(aircraft, target_level, second)
-                              - self._predicted_altitude(other, other_target, second))
-                if previous == 0 or difference == 0 or previous * difference < 0:
-                    return False
-                if min(abs(previous), abs(difference)) < self.MIN_HOLD_VERTICAL_SEPARATION_FT:
-                    return False
-                previous = difference
-        return True
+        return all(self._transition_check(aircraft, target_level, state)["condition"] == "safe"
+                   for state in other_states)
+
+    def _transition_check(self, aircraft, level, state):
+        """Compare synchronized altitude paths at every change of slope or capture."""
+        own = float(aircraft.altitude_ft)
+        other = state["aircraft"]
+        start = float(other.altitude_ft)
+        reserved = float(state["target_holding_level_ft"])
+        clearance = getattr(other, "target_altitude_ft", None)
+        target = start if clearance is None else float(clearance)
+        command = getattr(other, "target_vertical_speed_fpm", None)
+        current_rate = float(getattr(other, "vertical_speed_fpm", 0) or 0)
+        above = 1 if start >= own else -1
+        direction = 1 if target >= start else -1
+        ramp = 0.0
+        initial = final = 25.0  # default hold capture speed, ft/s
+        bounded = False
+        if command is not None:
+            maximum = max(1500, getattr(other, "departure_max_climb_rate_fpm", 1500))
+            rate = max(-1500, min(maximum, command))
+            ramp = abs(rate - current_rate) / 180.0
+            final = max(0, direction * rate / 60)
+            initial_rate = max(0, direction * current_rate / 60)
+            # Physics slews monotonically. Use the adverse end of the rate
+            # interval during slew, then the commanded rate until capture.
+            initial = (min if direction == above else max)(initial_rate, final)
+            bounded = ramp > 0
+        travel = abs(target - start)
+        milestones = {0.0, abs(level - own) / 25, ramp}
+        captures = [travel]
+        if command is not None and direction != above:
+            captures.append(max(0, travel - 1.0))
+        for capture in captures:
+            if initial and capture <= initial * ramp:
+                milestones.add(capture / initial)
+            elif final:
+                milestones.add(ramp + max(0, capture - initial * ramp) / final)
+        minimum = math.inf
+        at = 0.0
+        previous_gap = previous_time = None
+        for seconds in sorted(milestones):
+            own_alt = own + math.copysign(min(abs(level - own), 25 * seconds), level - own)
+            moved = min(travel, initial * min(seconds, ramp) + final * max(0, seconds - ramp))
+            other_alt = start + direction * moved
+            # Explicit-rate physics snaps to the target within one foot.
+            # Include that possible adverse step in the separation bound.
+            gap = above * (other_alt - own_alt)
+            if command is not None and direction != above and moved < travel:
+                gap -= min(1.0, travel - moved)
+            if gap < 0 and previous_gap is not None and previous_gap > 0:
+                at = previous_time + (seconds - previous_time) * previous_gap / (previous_gap - gap)
+                minimum = 0.0
+                break
+            if max(0, gap) < minimum:
+                minimum, at = max(0, gap), seconds
+            previous_gap, previous_time = gap, seconds
+        condition = "safe"
+        if not all(math.isfinite(v) for v in (own, level, start, target, reserved, current_rate,
+                                                command if command is not None else 0)):
+            condition = "invalid altitude or rate"
+        elif abs(level - reserved) < self.MIN_VERTICAL_SEPARATION_FT:
+            condition = "assigned level separation"
+        elif above * (reserved - level) < self.MIN_VERTICAL_SEPARATION_FT:
+            condition = "assigned transitions reverse vertical order"
+        elif minimum < self.MIN_VERTICAL_SEPARATION_FT:
+            condition = "slew separation bound" if bounded else "predicted transition separation"
+        elif target != reserved and (min(own, level) - max(start, target, reserved) if above < 0
+                else min(start, target, reserved) - max(own, level)) < self.MIN_VERTICAL_SEPARATION_FT:
+            condition = "clearance differs from reservation; return timing unknown"
+        # Informational only: waiting for this occupant to finish can resolve
+        # an overlapping transition if both stages independently preserve spacing.
+        can_sequence = (condition in {"predicted transition separation", "slew separation bound"}
+                        and target == reserved and final > 0
+                        and min(above * (start - own), above * (reserved - own),
+                                above * (reserved - level)) >= self.MIN_VERTICAL_SEPARATION_FT)
+        return dict(callsign=other.callsign, holding_route_id=state["holding_route_id"],
+                    current_ft=start, clearance_ft=clearance, assigned_ft=reserved,
+                    vertical_rate_fpm=current_rate, commanded_rate_fpm=command,
+                    transition_range_ft=sorted((start, target if final else
+                        start + direction * min(travel, initial * ramp))),
+                    minimum_separation_ft=minimum, seconds_to_minimum=at,
+                    conservative_slew_bound=bounded, safe_after_occupant_capture=can_sequence,
+                    clearance_matches_reservation=(target == reserved), condition=condition)
+
+    def holding_level_diagnostics(self, aircraft, holding):
+        with self._capacity_lock:
+            others = self._fix_assignments(holding, aircraft)
+            lower = self._flight_level(holding.get("lower_limit"))
+            upper = self._flight_level(holding.get("upper_limit"))
+            eligible = self._eligible_levels(aircraft, holding, lower, upper)
+            rows = []
+            for level in self._holding_levels(holding, lower, upper):
+                traffic = [self._transition_check(aircraft, level, state) for state in others]
+                rows.append(dict(candidate_ft=level, applicant=aircraft.callsign,
+                    fix=holding.get("trigger_waypoint"), current_ft=aircraft.altitude_ft,
+                    clearance_ft=getattr(aircraft, "target_altitude_ft", None),
+                    current_rate_fpm=getattr(aircraft, "vertical_speed_fpm", 0),
+                    transition_range_ft=sorted((aircraft.altitude_ft, level)),
+                    reserved=any(t["assigned_ft"] == level for t in traffic),
+                    within_performance=level in eligible, traffic=traffic))
+            return rows
+
+    def _fix_assignments(self, holding, exclude_aircraft):
+        fix = str(holding.get("fix") or holding.get("trigger_waypoint")).strip().upper()
+        return [state for state in self._active_holds.values()
+                if state["aircraft"] is not exclude_aircraft
+                and (state.get("holding_route_id") == holding.get("id")
+                     or str(state.get("rejoin_waypoint", "")).strip().upper() == fix)]
+
+    def _eligible_levels(self, aircraft, holding, lower, upper):
+        profile = get_aircraft_performance(getattr(aircraft, "aircraft_type", None))
+        ceiling = profile.get("max_cruise_altitude_ft", upper)
+        return [level for level in self._holding_levels(holding, lower, upper) if level <= ceiling]
 
     def _select_holding_level(self, aircraft, holding, lower, upper,
                               exclude_aircraft=None, exclude_level=None,
                               preferred_level=None):
-        levels = self._holding_levels(holding, lower, upper)
-        others = [state for state in self._active_holds.values()
-                  if state.get("holding_route_id") == holding.get("id")
-                  and state.get("aircraft") is not exclude_aircraft]
+        with self._capacity_lock:
+            return self._rank_holding_levels(aircraft, holding, lower, upper,
+                                             exclude_aircraft, exclude_level, preferred_level)
+
+    def _rank_holding_levels(self, aircraft, holding, lower, upper,
+                             exclude_aircraft, exclude_level, preferred_level):
+        levels = self._eligible_levels(aircraft, holding, lower, upper)
+        others = self._fix_assignments(holding, exclude_aircraft)
         current_altitude = float(getattr(aircraft, "altitude_ft", lower) or lower)
         current_target = float(getattr(aircraft, "target_altitude_ft", current_altitude)
                                or current_altitude)
@@ -213,7 +276,7 @@ class HoldingManager:
                            direction_penalty, level))
         if preferred_level is not None:
             preferred = next((item for item in ranked
-                              if abs(item[-1] - float(preferred_level)) < 1.0), None)
+                              if item[-1] == preferred_level), None)
             return preferred[-1] if preferred is not None else None
         return min(ranked)[-1] if ranked else None
 
@@ -230,14 +293,10 @@ class HoldingManager:
             state = self.state_for(aircraft)
             current = (state.get("target_holding_level_ft") if state else
                        getattr(aircraft, "holding_altitude_ft", None))
-            return [level for level in self._holding_levels(holding, lower, upper)
+            others = self._fix_assignments(holding, aircraft)
+            return [level for level in self._eligible_levels(aircraft, holding, lower, upper)
                     if (not exclude_current or current is None or abs(level - float(current)) >= 1.0)
-                    and self._level_transition_is_safe(
-                        aircraft, level,
-                        [item for item in self._active_holds.values()
-                         if item.get("holding_route_id") == holding_route_id
-                         and item.get("aircraft") is not aircraft],
-                    )]
+                    and self._level_transition_is_safe(aircraft, level, others)]
 
     @staticmethod
     def _fix_point(route):
@@ -463,15 +522,19 @@ class HoldingManager:
         graph_nodes = getattr(self.graph, "nodes", None)
         if not isinstance(graph_nodes, dict):
             return active_node_ids
-        for point in waypoints:
-            name = point["name"]
-            if name in self._temporary_node_references:
-                self._temporary_node_references[name] += 1
-                active_node_ids.append(name)
-            elif name not in graph_nodes:
-                self.graph.add_node(name, float(point["latitude"]), float(point["longitude"]))
-                self._temporary_node_references[name] = 1
-                active_node_ids.append(name)
+        try:
+            for point in waypoints:
+                name = point["name"]
+                if name in self._temporary_node_references:
+                    self._temporary_node_references[name] += 1
+                    active_node_ids.append(name)
+                elif name not in graph_nodes:
+                    self.graph.add_node(name, float(point["latitude"]), float(point["longitude"]))
+                    self._temporary_node_references[name] = 1
+                    active_node_ids.append(name)
+        except Exception:
+            self._release_holding_nodes(active_node_ids)
+            raise
         return active_node_ids
 
     def _release_holding_nodes(self, node_ids):
@@ -568,15 +631,20 @@ class HoldingManager:
                                                     str(option["holding_route_id"])))
 
     def apply_holding_route(self, aircraft, holding_route_id, circuits=1,
-                            required_delay_seconds=None, preferred_level_ft=None):
+                            required_delay_seconds=None, preferred_level_ft=None, requested_speed_kts=None,
+                            decision_source="deterministic_fallback"):
         with self._capacity_lock:
-            return self._apply_holding_route(
+            result = self._apply_holding_route(
                 aircraft, holding_route_id, circuits, required_delay_seconds,
-                preferred_level_ft
+                preferred_level_ft, requested_speed_kts
             )
+            if result["success"] and self.instruction_history is not None:
+                self.instruction_history.issue(aircraft, "Arrival", aircraft.last_instruction,
+                                               decision_source=decision_source, committed=True)
+            return result
 
     def _apply_holding_route(self, aircraft, holding_route_id, circuits=1,
-                             required_delay_seconds=None, preferred_level_ft=None):
+                             required_delay_seconds=None, preferred_level_ft=None, requested_speed_kts=None):
         holding = self._holding_route_by_id(holding_route_id)
         if holding is None:
             return self._result(False, f"Unknown holding route: {holding_route_id}")
@@ -629,7 +697,17 @@ class HoldingManager:
             aircraft, holding, lower, upper, preferred_level=preferred_level_ft
         )
         if altitude is None:
-            return self._result(False, "No safe holding level is available with 1,000 ft vertical separation")
+            diagnostics = self.holding_level_diagnostics(aircraft, holding)
+            logging.getLogger(__name__).info("Holding level rejection %s", diagnostics)
+            return self._result(False, "No safe holding level is available with 1,000 ft vertical separation",
+                                level_diagnostics=diagnostics)
+        speed = min(float(getattr(aircraft, "speed_kts", holding.get("max_speed_kt", 230))),
+                    float(holding.get("max_speed_kt", 230)))
+        if requested_speed_kts is not None:
+            if (type(requested_speed_kts) not in (float, int)
+                    or not 0 < requested_speed_kts <= speed):
+                return self._result(False, "Requested holding speed is outside the available range")
+            speed = requested_speed_kts
         hold_names = [point["name"] for point in hold_points]
         entry_point = self._entry_transition(aircraft, original_route, rejoin_index, holding)
         entry_names = [entry_point["name"]] if entry_point else []
@@ -639,6 +717,11 @@ class HoldingManager:
         prefix = list(original_route[:rejoin_index + 1])
         circuit_names = hold_names[2:] if entry_point else hold_names[1:]
         circuit_points = hold_points[1:]
+        # Activation replaces these fields. Restore the original navigation and
+        # clearance if either aircraft assignment hook fails during the commit.
+        previous = vars(aircraft).copy()
+        clearance = getattr(aircraft, "clearance", None)
+        previous_clearance = vars(clearance).copy() if clearance is not None else None
         holding_nodes = self._activate_holding_nodes(hold_points + ([entry_point] if entry_point else []))
         active_route = (prefix + entry_names + circuit_names
                         + list(original_route[rejoin_index + 1:]))
@@ -679,34 +762,42 @@ class HoldingManager:
             "last_release_rejection_reason": None,
             "safety_exception_circuits": 0,
         }
-        aircraft.route = active_route
-        # Keep the navigation cursor anchored to the aircraft's current fix,
-        # then point guidance at the next node in the spliced route.
-        assigned_index = next(
-            (i for i, node in enumerate(active_route[:hold_start])
-             if str(node).upper() == str(getattr(aircraft, "assigned_node", "")).upper()),
-            max(0, min(route_index - 1, hold_start - 1)),
-        )
-        aircraft.route_index = assigned_index
-        aircraft.assigned_node = active_route[assigned_index]
-        aircraft.target_node = active_route[assigned_index + 1]
-        if getattr(aircraft, "clearance", None) is not None:
-            aircraft.clearance.direct_node = aircraft.target_node
-        aircraft.state = "HOLDING"
-        aircraft.controller = "Arrival"
-        aircraft.holding_fix = trigger
-        aircraft.holding_route_id = holding.get("id")
-        aircraft.holding_rejoin_node = rejoin_node
-        aircraft.holding_circuits_completed = 0
-        aircraft.approach_clearance = False
-        aircraft.assign_altitude(altitude)
-        aircraft.target_vertical_speed_fpm = None
-        speed = min(float(getattr(aircraft, "speed_kts", holding.get("max_speed_kt", 230))),
-                    float(holding.get("max_speed_kt", 230)))
-        aircraft.assign_speed(speed)
-        aircraft.holding_altitude_ft = altitude
-        aircraft.holding_speed_kts = speed
-        aircraft.last_instruction = f"Hold at {trigger}, maintain {altitude} feet and {speed:g} knots"
+        try:
+            aircraft.route = active_route
+            # Keep the navigation cursor anchored to the aircraft's current fix,
+            # then point guidance at the next node in the spliced route.
+            assigned_index = next(
+                (i for i, node in enumerate(active_route[:hold_start])
+                 if str(node).upper() == str(getattr(aircraft, "assigned_node", "")).upper()),
+                max(0, min(route_index - 1, hold_start - 1)),
+            )
+            aircraft.route_index = assigned_index
+            aircraft.assigned_node = active_route[assigned_index]
+            aircraft.target_node = active_route[assigned_index + 1]
+            if getattr(aircraft, "clearance", None) is not None:
+                aircraft.clearance.direct_node = aircraft.target_node
+            aircraft.state = "HOLDING"
+            aircraft.controller = "Arrival"
+            aircraft.holding_fix = trigger
+            aircraft.holding_route_id = holding.get("id")
+            aircraft.holding_rejoin_node = rejoin_node
+            aircraft.holding_circuits_completed = 0
+            aircraft.approach_clearance = False
+            aircraft.assign_altitude(altitude)
+            aircraft.target_vertical_speed_fpm = None
+            aircraft.assign_speed(speed)
+            aircraft.holding_altitude_ft = altitude
+            aircraft.holding_speed_kts = speed
+            aircraft.last_instruction = f"Hold at {trigger}, maintain {altitude} feet and {speed:g} knots"
+        except Exception:
+            del self._active_holds[aircraft_key]
+            self._release_holding_nodes(holding_nodes)
+            vars(aircraft).clear()
+            vars(aircraft).update(previous)
+            if previous_clearance is not None:
+                vars(clearance).clear()
+                vars(clearance).update(previous_clearance)
+            raise
         print(f"HOLD ENTRY | callsign={aircraft.callsign} fix={trigger} route={holding.get('id')} "
               f"level={altitude}ft occupancy={self.holding_occupancy(holding_route_id)}/{holding.get('capacity', 1)}")
         print(f"HOLD | callsign={aircraft.callsign} fix={trigger} altitude={altitude}ft speed={speed:g}kt")
@@ -873,39 +964,43 @@ class HoldingManager:
         if level_change_due:
             lower = self._flight_level(holding.get("lower_limit"))
             upper = self._flight_level(holding.get("upper_limit"))
-            if level_decider is not None:
-                recommendation = level_decider(aircraft, state)
-                next_level = recommendation.get("level_ft") if isinstance(recommendation, dict) else None
+            recommendation = level_decider(aircraft, state) if level_decider is not None else None
+            preferred = recommendation.get("level_ft") if isinstance(recommendation, dict) else None
+            select_level = level_decider is None or (
+                preferred is not None and recommendation.get("choice") != "REMAIN")
+            with self._capacity_lock:
+                if self.state_for(aircraft) is not state:
+                    return self._result(False, "Holding assignment changed during circuit evaluation")
+                next_level = None
+                if (select_level and lower is not None and upper is not None
+                        and state["target_holding_level_ft"] == current_level):
+                    next_level = self._select_holding_level(
+                        aircraft, holding, lower, upper, exclude_aircraft=aircraft,
+                        exclude_level=current_level, preferred_level=preferred)
                 if next_level is not None:
-                    with self._capacity_lock:
-                        next_level = self._select_holding_level(
-                            aircraft, holding, lower, upper,
-                            exclude_aircraft=aircraft, exclude_level=current_level,
-                            preferred_level=next_level,
-                        )
-                if (isinstance(recommendation, dict)
-                        and recommendation.get("choice") == "REMAIN"):
-                    next_level = None
-            else:
-                with self._capacity_lock:
-                    next_level = (self._select_holding_level(
-                        aircraft, holding, lower, upper,
-                        exclude_aircraft=aircraft, exclude_level=current_level,
-                    ) if lower is not None and upper is not None else None)
-            if next_level is not None:
-                previous_level = current_level
-                state["previous_holding_level_ft"] = previous_level
-                state["assigned_holding_level_ft"] = next_level
-                state["target_holding_level_ft"] = next_level
-                state["last_level_change_circuit"] = state["completed_circuits"]
-                aircraft.holding_altitude_ft = next_level
-                aircraft.assign_altitude(next_level)
-                aircraft.target_vertical_speed_fpm = None
-                print(f"HOLD LEVEL CHANGE | callsign={aircraft.callsign} "
-                      f"fix={state['rejoin_waypoint']} circuit={state['completed_circuits']} "
-                      f"from={previous_level}ft to={next_level}ft reason=continued delay "
-                      f"after {safety.get('reason', 'release remains unsafe')}")
-            elif level_decider is not None:
+                    previous_target = aircraft.target_altitude_ft
+                    clearance = getattr(aircraft, "clearance", None)
+                    previous_clearance = vars(clearance).copy() if clearance is not None else None
+                    try:
+                        aircraft.assign_altitude(next_level)
+                    except Exception:
+                        aircraft.target_altitude_ft = previous_target
+                        if previous_clearance is not None:
+                            vars(clearance).clear()
+                            vars(clearance).update(previous_clearance)
+                        raise
+                    previous_level = current_level
+                    state["previous_holding_level_ft"] = previous_level
+                    state["assigned_holding_level_ft"] = next_level
+                    state["target_holding_level_ft"] = next_level
+                    state["last_level_change_circuit"] = state["completed_circuits"]
+                    aircraft.holding_altitude_ft = next_level
+                    aircraft.target_vertical_speed_fpm = None
+                    print(f"HOLD LEVEL CHANGE | callsign={aircraft.callsign} "
+                          f"fix={state['rejoin_waypoint']} circuit={state['completed_circuits']} "
+                          f"from={previous_level}ft to={next_level}ft reason=continued delay "
+                          f"after {safety.get('reason', 'release remains unsafe')}")
+            if next_level is None and level_decider is not None:
                 print(f"HOLD LEVEL DECISION | callsign={aircraft.callsign} "
                       f"level={current_level}ft action=REMAIN_OR_REJECTED")
         state.pop("restore_pending", None)

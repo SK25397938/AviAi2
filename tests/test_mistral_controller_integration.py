@@ -3,6 +3,7 @@ import unittest
 from copy import deepcopy
 from unittest.mock import patch
 
+from app.intelligence.instruction_manager import InstructionManager
 from app.intelligence.mistral import client as mistral_client
 from app.intelligence.mistral.controller import MistralController
 from app.simulation.holding_manager import HoldingManager
@@ -30,6 +31,7 @@ class MistralControllerIntegrationTests(unittest.TestCase):
         self.routes = deepcopy(load_holds())
         self.hold = next(item for item in self.routes if item["id"] == "H-GUTMU")
         self.manager = HoldingManager(self.routes)
+        self.manager.instruction_history = InstructionManager()
         self.aircraft, self.graph, _ = aircraft_for(self.hold)
         self.aircraft.callsign = "TEST"
         self.aircraft.aircraft_type = "A320"
@@ -69,6 +71,15 @@ class MistralControllerIntegrationTests(unittest.TestCase):
             self.controller._pending[key]["future"].result(timeout=2)
             self.controller.process_pending([self.conflict], self.manager, callbacks.append)
         self.assertEqual(len(callbacks), 1)
+        if callbacks[0]["holding"]:
+            selected = callbacks[0]["selected_aircraft"]
+            command, = self.manager.instruction_history.latest()
+            self.assertEqual(command["decision_source"], callbacks[0]["decision_source"])
+            self.assertEqual(command["callsign"], selected.callsign)
+            self.assertEqual(command["instruction"], selected.last_instruction)
+            self.assertIn(selected.holding_fix, command["instruction"])
+            self.assertIn(str(selected.holding_altitude_ft), command["instruction"])
+            self.assertIn(f"{selected.holding_speed_kts:g} knots", command["instruction"])
         return callbacks[0]
 
     def test_real_conflict_request_uses_valid_model_hold_and_level(self):
@@ -127,9 +138,8 @@ class MistralControllerIntegrationTests(unittest.TestCase):
         self.assertFalse(callbacks[-1]["holding"])
         self.assertEqual(self.controller._conflict_state[key]["status"], "unresolved")
 
-        # Bypass the bounded operational retry interval: the active unsafe
-        # conflict may be replanned; it was not treated as resolved.
-        self.controller._conflict_state[key]["retry_after"] = 0.0
+        self.assertFalse(self.controller.request_conflict(self.conflict, no_holds, callbacks.append))
+        self.conflict["aircraft"][0].altitude_ft += 1200
         with patch.object(mistral_client, "client", object()), \
              patch.object(mistral_client, "generate", return_value=model_response("NONE")):
             self.assertTrue(self.controller.request_conflict(

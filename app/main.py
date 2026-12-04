@@ -45,6 +45,10 @@ async def health():
 
 @app.on_event("startup")
 async def startup():
+    world = simulation.simulation_world
+    if world.predictions.closed:
+        from app.simulation.trajectory_prediction import PredictionCoordinator
+        world.predictions = PredictionCoordinator()
     simulation.simulation_clock.start()
     app.state.world_publisher = asyncio.create_task(simulation.publish_world())
     load_airports("data/airports.csv")
@@ -61,3 +65,4 @@ async def stop_simulation():
     for task in tasks:
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
+    await asyncio.to_thread(simulation.simulation_world.predictions.close)

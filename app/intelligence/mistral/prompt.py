@@ -2,7 +2,8 @@ import json
 
 
 SYSTEM_PROMPT = """For a STAR crossing altitude request, act as Arrival ATC. Select a supplied altitude choice using aircraft performance, remaining distance, restrictions and traffic. Return only a JSON object with string fields choice and reason.
-For a near-field arrival merge conflict, use the following instructions.
+For a simulated predictive conflict with an explicit menu, select one exact menu string and return only JSON with string fields choice and reason. Consider both aircraft and select WAIT only if offered.
+For a near-field arrival merge conflict without a choice menu, use the following instructions.
 Normal route following, waypoint constraints, aircraft movement, holding geometry, and route topology are deterministic. The detector derives shared fixes from loaded arrival routes and checks downstream approach timing against the configured approach path. Intervene only for a detected merge conflict or a predicted unsafe hold release.
 Do not invent aircraft, waypoints, routes, holding routes, or holding fixes. Select a hold only from that aircraft's compatible_holding_patterns list. The selected holding_fix may be upstream of the conflict fix when the provided option says so. Do not modify permanent routes or decide runway order. Prefer delaying the trailing aircraft unless the snapshot gives a clear operational reason otherwise.
 The detector has confirmed an unsafe conflict: do not return NONE. Select one involved aircraft and one provided compatible holding option; select a holding altitude only from available_levels_ft when that list is present, and select valid speed only within the configured maximum. Set hold_circuits to 1. The simulator makes a fresh operational assessment after each completed circuit and may assign exactly one additional circuit.

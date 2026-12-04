@@ -91,6 +91,10 @@ class GroqController:
                 response = future.result(timeout=0)
                 data = json.loads(response) if isinstance(response, str) else None
                 choice = data.get("choice") if isinstance(data, dict) else None
+                if ("predictive_motion" in snapshot and
+                        (not isinstance(data, dict) or set(data) != {"choice", "reason"}
+                         or not isinstance(data["reason"], str) or not data["reason"].strip())):
+                    raise ValueError("Expected only an allowed predictive choice and an explanation")
                 if (not isinstance(choice, str) or choice not in pending["allowed"]
                         or not isinstance(data.get("reason"), str)):
                     raise ValueError("AI response did not contain an allowed choice and reason")
@@ -139,6 +143,18 @@ class GroqController:
             after = current[key]
             if key in {"latitude", "longitude"}:
                 continue
+            if key == "predictive_timing":
+                if any(abs(a-b) > tolerance for a, b, tolerance in zip(before, after, (0.5, 15, 500))):
+                    return False
+                continue
+            if key == "predictive_motion":
+                for old, new in zip(before, after):
+                    lat, lon, alt, heading, speed, vs = old
+                    if (math.hypot((new[0]-lat)*60, (new[1]-lon)*60*math.cos(math.radians(lat))) > 2
+                            or abs(new[2]-alt) > 500 or abs((new[3]-heading+180)%360-180) > 15
+                            or abs(new[4]-speed) > 15 or abs(new[5]-vs) > 500):
+                        return False
+                continue
             if before != after:
                 return False
         if "latitude" in previous and "longitude" in previous:
@@ -178,10 +194,10 @@ class GroqController:
             if existing is not None:
                 if existing.get("status") in {"pending", "holding"}:
                     return False
-                if monotonic() < existing.get("retry_after", 0.0):
+                if (existing.get("availability") == self._availability(conflict, holding_manager)
+                        and abs(existing["predicted_nm"] - self._predicted_nm(conflict)) < 0.5
+                        and self._snapshot_is_current(existing["snapshot"], conflict, holding_manager, check_active=False)):
                     return False
-                # An unresolved detector-confirmed conflict with no applicable
-                # hold must be replanned instead of being deduplicated forever.
                 self._conflict_state.pop(key, None)
             self._conflict_state[key] = {
                 "status": "pending", "callsigns": {trailing_callsign},
@@ -208,7 +224,8 @@ class GroqController:
                                 **option,
                                 "lower_limit": route.get("lower_limit"),
                                 "upper_limit": route.get("upper_limit"),
-                                "available_levels_ft": route.get("holding_levels_ft", []),
+                                "available_levels_ft": holding_manager.safe_holding_levels(
+                                    aircraft, option["holding_route_id"], exclude_current=False),
                                 "max_speed_kt": route.get("max_speed_kt"),
                                 "capacity": route.get("capacity"),
                             })
@@ -249,6 +266,19 @@ class GroqController:
                                     bool(getattr(ac, "approach_clearance", False)))
                 for ac in conflict.get("aircraft", [])}
 
+    @staticmethod
+    def _predicted_nm(conflict):
+        return float(conflict.get("predicted_timing", {}).get("predicted_separation_nm") or 0)
+
+    @staticmethod
+    def _availability(conflict, manager):
+        return (conflict.get("trailing_callsign"), tuple(
+            (ac.callsign, manager.has_active_holding_route(ac), getattr(ac, "target_altitude_ft", None),
+             tuple((opt["holding_route_id"], tuple(manager.safe_holding_levels(
+                 ac, opt["holding_route_id"], exclude_current=False)))
+                   for opt in manager.compatible_holding_options(ac, conflict["waypoint"])))
+            for ac in conflict["aircraft"]))
+
     def _fallback_locked(self, key, conflict, holding_manager, reason):
         result = self._apply_deterministic_hold(conflict, holding_manager)
         result["decision_source"] = "deterministic_fallback"
@@ -264,7 +294,9 @@ class GroqController:
                 hold["priority_callsign"] = conflict.get("priority_callsign")
                 hold["protected_merge_point"] = conflict["waypoint"]
         else:
-            state["retry_after"] = monotonic() + self.request_timeout_seconds
+            state["predicted_nm"] = self._predicted_nm(conflict)
+            state["snapshot"] = self._snapshot(conflict)
+            state["availability"] = self._availability(conflict, holding_manager)
         return result
 
     def process_pending(self, current_conflicts, holding_manager, on_result):
@@ -273,13 +305,13 @@ class GroqController:
         callbacks = []
         with self._lock:
             for key, pending in list(self._pending.items()):
+                if pending["holding_manager"] is not holding_manager:
+                    continue
                 conflict = by_key.get(key)
                 if conflict is None:
                     pending["future"].cancel()
-                    pending["orphaned"] = True
-                    if pending["future"].done():
-                        self._pending.pop(key, None)
-                        self._conflict_state.pop(key, None)
+                    self._pending.pop(key, None)
+                    self._conflict_state.pop(key, None)
                     continue
                 if pending.get("fallback_applied"):
                     if pending["future"].done():
@@ -324,8 +356,8 @@ class GroqController:
                         hold["protected_merge_point"] = conflict["waypoint"]
                 except Exception as exc:
                     result = self._fallback_locked(key, conflict, holding_manager, str(exc))
-                    if not future.done():
-                        pending["fallback_applied"] = True
+                    self._pending.pop(key, None)
+                    future.cancel()
                 result["conflict"] = conflict
                 callbacks.append((pending.get("callback") or on_result, result))
         for callback, result in callbacks:
@@ -333,7 +365,7 @@ class GroqController:
                 callback(result)
 
     @staticmethod
-    def _snapshot_is_current(snapshot, conflict, holding_manager):
+    def _snapshot_is_current(snapshot, conflict, holding_manager, check_active=True):
         current = GroqController._snapshot(conflict)
         if set(snapshot) != set(current):
             return False
@@ -345,8 +377,8 @@ class GroqController:
                             math.radians(mean_lat))) ** 2) ** 0.5
             if before[:2] != after[:2] or before[5:] != after[5:] or moved_nm > 2.0:
                 return False
-            if abs(before[4] - after[4]) > 1000 or holding_manager.has_active_holding_route(
-                    next(ac for ac in conflict["aircraft"] if str(ac.callsign) == callsign)):
+            if abs(before[4] - after[4]) > 1000 or (check_active and holding_manager.has_active_holding_route(
+                    next(ac for ac in conflict["aircraft"] if str(ac.callsign) == callsign))):
                 return False
         return True
 
@@ -379,7 +411,7 @@ class GroqController:
             raise ValueError("Groq selected a speed above the configured holding limit")
         applied = holding_manager.apply_holding_route(
             selected, decision["holding_route_id"], circuits=decision["hold_circuits"],
-            preferred_level_ft=altitude,
+            preferred_level_ft=altitude, decision_source="Groq",
         )
         if not applied.get("success"):
             raise ValueError(applied.get("message", "Holding route could not be applied"))
@@ -409,12 +441,14 @@ class GroqController:
             ),
         )
 
+        failures = []
         for selected, option in candidates:
             holding_route_id = option["holding_route_id"]
             holding_fix = option["holding_fix"]
             rejoin_node = option["rejoin_node"]
             applied = holding_manager.apply_holding_route(selected, holding_route_id, circuits=1)
             if not applied.get("success"):
+                failures.append({"callsign": selected.callsign, "route": holding_route_id, **applied})
                 print(f"HOLD ACTIVATION FAILED | callsign={selected.callsign} "
                       f"holding_route={holding_route_id} hold_fix={holding_fix} "
                       f"reason={applied.get('message')}")
@@ -437,14 +471,16 @@ class GroqController:
             }
 
         decision = {
-            "controller": "Arrival", "decision": "NONE", "callsign": None,
-            "instruction": "No compatible holding route available",
+            "controller": "Arrival", "decision": "NO_SAFE_ACTION", "callsign": None,
+            "instruction": "No safe compatible holding assignment available",
             "holding_route_id": None, "holding_fix": None, "altitude": None,
             "speed": None, "hold_circuits": None, "rejoin_node": None,
-            "reason": f"Unsafe predicted separation at {fix}, but no involved aircraft has a compatible hold ahead on its route.",
+            "reason": f"No safe holding assignment at {fix}: " + "; ".join(
+                f"{f['route']} for {f['callsign']}: {f['message']}" for f in failures) if failures
+                else f"No compatible holding route with capacity at {fix}",
         }
         return {
-            "decision": decision, "conflict": conflict, "holding": False,
+            "decision": decision, "conflict": conflict, "holding": False, "hold_failures": failures,
             "decision_source": "deterministic_fallback",
         }
 
@@ -479,6 +515,19 @@ class GroqController:
                 if state.get("held_callsign") in active_holding_callsigns:
                     continue
                 del self._conflict_state[key]
+
+    def discard_session(self, scope):
+        """Retire only this engine's requests, including completed cached choices."""
+        with self._lock:
+            for key in list(self._pending):
+                if key[:2] == scope:
+                    self._pending.pop(key)["future"].cancel()
+            for key in list(self._conflict_state):
+                if key[:2] == scope:
+                    del self._conflict_state[key]
+            for key in set(self._operational_pending) | set(self._operational_completed):
+                if isinstance(key, tuple) and (key[:2] == scope or key[1:3] == scope):
+                    self.cancel_operational_decision(key)
 
     def release_for_callsign(self, callsign):
         with self._lock:

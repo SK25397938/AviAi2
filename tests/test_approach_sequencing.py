@@ -434,6 +434,7 @@ class ApproachCoordinationTests(unittest.TestCase):
         guidance.update(item)
 
         manager.apply_holding_route.assert_called_once_with(item, "H1", circuits=1,
+                                                            decision_source="deterministic_fallback",
                                                             required_delay_seconds=None)
         self.assertTrue(active["hold"])
         self.assertEqual(item.phase, "ARRIVAL")

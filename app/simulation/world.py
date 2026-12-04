@@ -1,11 +1,25 @@
 import uuid
+import logging
 
+from app.intelligence.mistral.controller import groq_controller
 from app.simulation.clock import simulation_clock
 from app.simulation.engine import SimulationEngine
+from app.simulation.trajectory_prediction import PredictionCoordinator
 
 
 
 class SimulationWorld:
+
+    @property
+    def engine(self):
+        return self._engine
+
+    @engine.setter
+    def engine(self, engine):
+        self._engine = engine
+        if not hasattr(self, "predictions"):
+            self.predictions = PredictionCoordinator()
+        self.predictions.reset(engine)
 
     def __init__(self):
         self.airport = "VABB"
@@ -56,7 +70,8 @@ class SimulationWorld:
             test_engine.runway_manager.reset()
         test_engine.approach_reservations.clear()
         test_engine.approach_reservation_status.clear()
-        test_engine.holding_manager._active_holds.clear()
+        test_engine.holding_manager.prune_inactive_holds([])
+        groq_controller.discard_session(("TEST", session_id))
         test_engine._last_separation_event_at.clear()
         test_engine._last_holding_release_diagnostic_at.clear()
         traffic_manager = getattr(test_engine, "traffic_manager", None)
@@ -124,6 +139,18 @@ class SimulationWorld:
         dt=1.0
     ):
         self.engine.update(dt)
+        try:
+            self.predictions.observe(self.engine, self.session_id, simulation_clock.get_time().isoformat())
+        except Exception:
+            logging.getLogger(__name__).exception("Unable to capture fleet prediction")
+
+    def latest_prediction(self):
+        """Read the last completed fleet forecast under the simulation runner."""
+        identities = self.predictions.identities
+        active = self.engine.manager.all()
+        if len(active) != len(identities) or any(id(ac) not in identities for ac in active):
+            return None
+        return self.predictions.latest()
 
     def get_all_aircraft(self):
         return self.engine.manager.all()

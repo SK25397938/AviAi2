@@ -13,6 +13,10 @@ class FakeManager:
 
 
 class FakeHoldingManager:
+    def prune_inactive_holds(self, aircraft):
+        assert aircraft == []
+        self._active_holds.clear()
+
     def __init__(self):
         self._active_holds = {"test": {}}
 
@@ -90,3 +94,25 @@ def test_stale_test_session_tokens_cannot_spawn_after_exit(monkeypatch):
     world.exit_test_session(session["session_id"])
     with pytest.raises(ValueError, match="not active"):
         world.spawn_random_test_aircraft(session["session_id"], "APP25", "route")
+
+def test_pending_hold_requests_are_isolated_and_retired_with_their_session():
+    from concurrent.futures import Future
+    from app.intelligence.mistral.controller import GroqController
+
+    controller = GroqController()
+    scopes = [("NORMAL", "one"), ("TEST", "two")]
+    managers = [object(), object()]
+    futures = []
+    for scope, manager in zip(scopes, managers):
+        key = (*scope, "GUTMU", "A", "B")
+        future = Future()
+        controller._pending[key] = {"future": future, "holding_manager": manager}
+        controller._conflict_state[key] = {"status": "pending"}
+        controller._operational_completed[("holding-level", *scope, "A")] = {}
+        futures.append(future)
+    controller.process_pending([], managers[1], None)
+    assert not futures[0].cancelled()
+    assert futures[1].cancelled()
+    controller.discard_session(scopes[1])
+    assert list(controller._operational_completed) == [("holding-level", *scopes[0], "A")]
+    assert len(controller._conflict_state) == len(controller._pending) == 1

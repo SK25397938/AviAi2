@@ -1,5 +1,6 @@
 
 import json
+import uuid
 import logging
 import math
 import random
@@ -63,7 +64,7 @@ class SimulationEngine:
 
     SEQUENCING_WINDOW_NM = 35.0
     MIN_MERGE_SEPARATION_NM = MIN_HORIZONTAL_SEPARATION_NM
-    MIN_VERTICAL_SEPARATION_FT = 1000
+    MIN_VERTICAL_SEPARATION_FT = HoldingManager.MIN_VERTICAL_SEPARATION_FT
     CONFLICT_WARNING_DISTANCE_NM = 6.0
     PREDICTION_LOOKAHEAD_SECONDS = 120.0
     SEQUENCING_DECISION_HORIZON_SECONDS = 600.0
@@ -79,6 +80,7 @@ class SimulationEngine:
     ):
 
         self.session_mode = str(session_mode).upper()
+        self._decision_scope_id = session_id or uuid.uuid4().hex
         self.session_id = session_id
         self.normal_generation_allowed = lambda: True
         self._test_spawn_sequence = 0
@@ -179,6 +181,7 @@ class SimulationEngine:
             self.holding_routes = []
 
         self.holding_manager = HoldingManager(self.holding_routes, self.graph)
+        self.holding_manager.instruction_history = self.instructions
         # Entry reservations cover pending clearances and remain owned until
         # the aircraft passes its assigned entry fix. Clearance requests may
         # be evaluated by concurrent callers, so allocation and pruning share
@@ -611,7 +614,7 @@ class SimulationEngine:
     def _decision_session_scope(self):
         """Unique simulation scope for decisions stored by the shared controller."""
         return (str(getattr(self, "session_mode", "NORMAL")),
-                str(getattr(self, "session_id", None) or "default"))
+                str(getattr(self, "_decision_scope_id", None) or getattr(self, "session_id", None) or "default"))
 
     def _validate_arrival_fallback(self, aircraft, fallback_name):
         """Validate a global delay-fix transition before it is spliced into a route."""
@@ -1862,6 +1865,9 @@ class SimulationEngine:
 
         unique_conflicts = {}
         for conflict in detected_conflicts:
+            pair = tuple(sorted(str(ac.callsign) for ac in conflict["aircraft"]))
+            if pair in getattr(self, "_predictive_pairs", ()):
+                continue
             conflict["session_scope"] = self._decision_session_scope()
             key = mistral_controller.conflict_key(conflict)
             unique_conflicts.setdefault(key, conflict)
@@ -1930,6 +1936,7 @@ class SimulationEngine:
             "lifecycle_state": "COMMITTED" if result.get("holding") else "REJECTED",
             "validation_result": result.get("validation_result"),
             "validation_reason": result.get("validation_reason"),
+            "hold_failures": result.get("hold_failures", []),
             "aircraft_ahead": conflict.get("predicted_timing", {}).get("aircraft_ahead"),
             "aircraft_behind": conflict.get("predicted_timing", {}).get("aircraft_behind"),
             "current_separation_nm": conflict.get("predicted_timing", {}).get("current_separation_nm"),
@@ -2077,6 +2084,8 @@ class SimulationEngine:
         traffic = [ac for ac in aircraft_list
                    if getattr(ac, "phase", "") in ("ARRIVAL", "FINAL", "DEPARTURE")
                    and not getattr(ac, "on_ground", False)]
+        previous = getattr(self, "_predictive_pairs", {})
+        self._predictive_pairs = {}
         kinematics = []
         for aircraft in traffic:
             speed_kts = max(0.0, float(getattr(aircraft, "speed_kts", 0) or 0))
@@ -2154,67 +2163,195 @@ class SimulationEngine:
                     else:
                         yielding, leader = (first, second) if first_speed_kts <= second_speed_kts else (second, first)
 
-                target = getattr(yielding, "target_speed_kts", None)
-                leader_speed = float(getattr(leader, "speed_kts", 0) or 0)
-                minimum_speed = self._minimum_sequencing_speed(yielding)
-                if isinstance(target, (int, float)) and target > minimum_speed:
-                    deficit = self.MIN_MERGE_SEPARATION_NM - closest_distance
-                    adjusted = max(minimum_speed, float(target) - self.MAX_SEQUENCING_SPEED_DELTA_KTS,
-                                   min(float(target), leader_speed - max(0.25, deficit) * 12.0))
-                    if adjusted < target:
-                        if not hasattr(yielding, "_engine_predictive_original_target_speed"):
-                            yielding._engine_predictive_original_target_speed = target
-                        yielding.assign_speed(adjusted)
-                        yielding._sequence_speed_ceiling = adjusted
-                        yielding._engine_predictive_applied_target_speed = adjusted
-                        self._record_separation_event(
-                            yielding, leader, getattr(yielding, "target_node", None), "SPEED REDUCTION",
-                            f"Predicted closest spacing {closest_distance:.2f} NM in {closest_time:.0f} seconds",
-                        )
-                        continue
+                pair = tuple(sorted((str(first.callsign), str(second.callsign))))
+                merge = self._next_common_route_waypoint(yielding, leader)
+                decision_id = (*self._decision_session_scope(), "predictive", *pair)
+                self._predictive_pairs[pair] = decision_id
+                self._resolve_predictive_pair(
+                    yielding, leader, traffic, merge, closest_distance, closest_time,
+                    vertical_difference, (math.hypot(east, north)), decision_id,
+                    {first.callsign: first_progress, second.callsign: second_progress},
+                    math.sqrt(relative_speed_sq),
+                )
 
-                if closest_distance < self.MIN_MERGE_SEPARATION_NM:
-                    merge = self._next_common_route_waypoint(yielding, leader)
-                    options = self.holding_manager.compatible_holding_options(yielding, merge) if merge else []
-                    held = False
-                    required_hold_delay = (
-                        closest_time + max(0.0, self.MIN_MERGE_SEPARATION_NM - closest_distance)
-                        / math.sqrt(relative_speed_sq)
-                        if relative_speed_sq > 1e-12 else None
-                    )
-                    for option in options:
-                        result = self.holding_manager.apply_holding_route(
-                            yielding, option["holding_route_id"], circuits=1,
-                            required_delay_seconds=required_hold_delay,
-                        )
-                        if result.get("success"):
-                            held = True
-                            self._record_separation_event(
-                                yielding, leader, merge, "HOLD",
-                                "Critical predicted separation; aircraft entered its configured hold",
-                            )
-                            break
-                    if not held and not self.holding_manager.has_active_holding_route(yielding):
-                        candidates = [float(getattr(leader, "altitude_ft", 0)) + 1000.0,
-                                      float(getattr(leader, "altitude_ft", 0)) - 1000.0]
-                        candidates = [level for level in candidates if level >= 1000.0 and all(
-                            other is yielding or other is leader
-                            or abs(float(getattr(other, "altitude_ft", 0)) - level) >= self.MIN_VERTICAL_SEPARATION_FT
-                            for other in traffic
-                        )]
-                        if candidates:
-                            selected_altitude = min(candidates, key=lambda level: abs(level - yielding.altitude_ft))
-                            if not hasattr(yielding, "_separation_original_target_altitude"):
-                                yielding._separation_original_target_altitude = yielding.target_altitude_ft
-                            yielding.target_vertical_speed_fpm = None
-                            yielding.assign_altitude(selected_altitude)
-                            yielding._separation_applied_target_altitude = selected_altitude
-                            yielding.separation_status = "CRITICAL CONFLICT"
-                            self._record_separation_event(
-                                yielding, leader, merge or getattr(yielding, "target_node", None),
-                                "ALTITUDE SEPARATION",
-                                f"Emergency vertical resolution assigned {selected_altitude:.0f} ft",
-                            )
+        for pair in previous.keys() - self._predictive_pairs.keys():
+            mistral_controller.cancel_operational_decision(previous[pair])
+            getattr(self, "_predictive_commits", {}).pop(previous[pair], None)
+            getattr(self, "_predictive_speed_attempts", set()).discard(previous[pair])
+
+    def _resolve_predictive_pair(self, yielding, leader, traffic, merge, distance, seconds,
+                                 vertical, current_distance, decision_id, progress, closure):
+        manager = self.holding_manager
+        if manager.has_active_holding_route(yielding) and not manager.has_active_holding_route(leader):
+            yielding, leader = leader, yielding
+        pair = (yielding, leader)
+        fields = ("callsign", "lat", "lon", "altitude_ft", "heading_deg", "speed_kts",
+                  "vertical_speed_fpm", "target_speed_kts", "target_altitude_ft", "arrival_route_id",
+                  "route_index", "route", "target_node", "phase", "holding_route_id")
+        states = [{field: getattr(ac, field, None) for field in fields} for ac in pair]
+        choices = {}
+        options = {}
+        minimum = self._minimum_sequencing_speed(yielding)
+        target = getattr(yielding, "target_speed_kts", None)
+        deficit = self.MIN_MERGE_SEPARATION_NM - distance
+        if (not manager.has_active_holding_route(yielding)
+                and isinstance(target, (int, float)) and target > minimum):
+            speed = max(minimum, target - self.MAX_SEQUENCING_SPEED_DELTA_KTS,
+                        min(target, leader.speed_kts - max(.25, deficit) * 12))
+            if speed < target:
+                choices["SPEED_ADJUST"] = dict(speed=speed)
+        levels = [leader.altitude_ft + 1000, leader.altitude_ft - 1000]
+        levels = [level for level in levels if level >= 1000 and all(
+            other is yielding or other is leader or
+            abs(other.altitude_ft - level) >= self.MIN_VERTICAL_SEPARATION_FT for other in traffic)]
+        active = any(manager.has_active_holding_route(ac) for ac in pair)
+        if levels and not manager.has_active_holding_route(yielding):
+            choices["ALTITUDE_SEPARATION"] = dict(altitude=min(levels, key=lambda n: abs(n-yielding.altitude_ft)))
+        safe_wait = (vertical >= self.MIN_VERTICAL_SEPARATION_FT and
+                     abs(yielding.altitude_ft - leader.altitude_ft) >= self.MIN_VERTICAL_SEPARATION_FT and
+                     (yielding.altitude_ft - leader.altitude_ft) *
+                     (yielding.altitude_ft - leader.altitude_ft +
+                      (yielding.vertical_speed_fpm - leader.vertical_speed_fpm) * seconds / 60) > 0)
+        if safe_wait:
+            # Clearance changes can initiate a climb or descent after this sample.
+            lower, upper = sorted(pair, key=lambda ac: ac.altitude_ft)
+            lower_ceiling = max(lower.altitude_ft, getattr(lower, "target_altitude_ft", None) or lower.altitude_ft)
+            upper_floor = min(upper.altitude_ft, getattr(upper, "target_altitude_ft", None) or upper.altitude_ft)
+            safe_wait = upper_floor - lower_ceiling >= self.MIN_VERTICAL_SEPARATION_FT
+        if safe_wait:
+            choices["WAIT"] = {}
+        for ac in pair:
+            options[ac.callsign] = []
+            for option in manager.compatible_holding_options(ac, merge) if merge and not active else ():
+                rid = option["holding_route_id"]
+                route = manager._holding_route_by_id(rid)
+                levels_ft = manager.safe_holding_levels(ac, rid, exclude_current=False)
+                limit = float(route.get("max_speed_kt", 230))
+                speed = math.floor(min(ac.speed_kts, limit))
+                if speed <= 0:
+                    continue
+                options[ac.callsign].append(dict(option, capacity=route.get("capacity", 1),
+                    available_levels_ft=levels_ft, max_speed_kt=limit, requested_speed=speed))
+                for level in levels_ft:
+                    for circuits in range(1, manager.MAX_PLANNED_CIRCUITS + 1):
+                        key = f"HOLD {ac.callsign} {rid} {level:g} {speed} {circuits}"
+                        choices[key] = dict(callsign=ac.callsign, holding_route_id=rid,
+                            holding_fix=option["holding_fix"], rejoin_node=option["rejoin_node"] or option["holding_fix"],
+                            altitude=level, speed=speed, hold_circuits=circuits)
+        emergency = (current_distance <= self.CRITICAL_SEPARATION_NM and
+                     abs(yielding.altitude_ft-leader.altitude_ft) < self.MIN_VERTICAL_SEPARATION_FT)
+        snapshot = dict(aircraft=states, common_waypoint=merge, route_progress_nm=progress,
+            closest_nm=distance, seconds=seconds, vertical_ft=vertical, options=options,
+            current_distance_nm=current_distance, required_nm=self.MIN_MERGE_SEPARATION_NM,
+            active_assignments=[(ac.callsign, getattr(ac, "holding_route_id", None)) for ac in traffic
+                                if manager.has_active_holding_route(ac)],
+            nearby=[{k: getattr(ac, k, None) for k in fields[:7]} for ac in traffic
+                    if ac is not yielding and ac is not leader and
+                    math.hypot((ac.lat-yielding.lat)*60, (ac.lon-yielding.lon)*60*
+                               math.cos(math.radians(yielding.lat))) < 30],
+            speed_attempted=(hasattr(yielding, "_engine_predictive_applied_target_speed")
+                or decision_id in getattr(self, "_predictive_speed_attempts", ())))
+        # Recompute the menu every tick. Compare both moving aircraft with tolerances
+        # while retaining exact route, ownership and clearance identity.
+        signature = dict(merge=merge, menu=tuple(choices), emergency=emergency,
+                         predictive_timing=(distance, seconds, vertical),
+                         nearby_callsigns=tuple(item["callsign"] for item in snapshot["nearby"]),
+                         assignments=tuple(snapshot["active_assignments"]),
+                         hold_context=tuple((name, opt["holding_route_id"], opt["occupancy"],
+                                             opt["rejoin_node"]) for name, routes in options.items()
+                                            for opt in routes),
+                         aircraft=tuple((ac.callsign, id(ac), tuple(ac.route), ac.route_index,
+                           getattr(ac, "target_node", None), getattr(ac, "arrival_route_id", None),
+                           ac.phase, getattr(ac, "target_altitude_ft", None),
+                           getattr(ac, "target_speed_kts", None)) for ac in pair),
+                         predictive_motion=tuple((ac.lat, ac.lon, ac.altitude_ft, ac.heading_deg,
+                                                   ac.speed_kts, ac.vertical_speed_fpm) for ac in pair))
+        if not hasattr(self, "_predictive_commits"):
+            self._predictive_commits = {}
+        committed = self._predictive_commits.get(decision_id)
+        repeat = committed and mistral_controller._operational_snapshot_matches(committed[0], signature)
+        if repeat and committed[1]["choice"] not in ("SPEED_ADJUST", "ALTITUDE_SEPARATION"):
+            return
+        fallback = "WAIT" if safe_wait else ("SPEED_ADJUST" if "SPEED_ADJUST" in choices else "ALTITUDE_SEPARATION")
+        if repeat:
+            # The update loop restores temporary targets before each separation pass.
+            answer = committed[1]
+        elif emergency or not choices:
+            reason = "Immediate separation breach" if emergency else "No safe maneuver available"
+            answer = dict(choice="ALTITUDE_SEPARATION", reason=reason, source="deterministic_fallback")
+            mistral_controller.cancel_operational_decision(decision_id)
+        else:
+            prompt = ("Resolve this simulated predictive conflict. Return JSON with choice and reason. "
+                      "Choose one exact menu string. HOLD fields are callsign, route ID, altitude ft, speed kt, circuits. "
+                      "Fix, speed and rejoin are bound to the listed route option. "
+                      "Other maneuvers apply to the first aircraft. " +
+                      json.dumps(dict(snapshot=snapshot, menu=list(choices),
+                                      maneuvers={k:v for k,v in choices.items() if not k.startswith("HOLD ")})))
+            answer = mistral_controller.operational_choice(decision_id, prompt, choices, signature, fallback)
+            if answer.get("status") == "pending":
+                return
+        choice, source, reason = answer["choice"], answer["source"], answer["reason"]
+        rejected = source != "Groq" or choice not in choices
+        if choice not in choices and source == "Groq":
+            reason, source, choice = "Recommendation outside live menu", "deterministic_fallback", fallback
+        selected = yielding
+        params = choices.get(choice, {})
+        if choice.startswith("HOLD ") and choice in choices:
+            selected = next(ac for ac in pair if ac.callsign == params["callsign"])
+            result = manager.apply_holding_route(selected, params["holding_route_id"],
+                decision_source=source, circuits=params["hold_circuits"], preferred_level_ft=params["altitude"], requested_speed_kts=params["speed"],
+                required_delay_seconds=seconds + deficit / closure if closure else None)
+            if not result["success"]:
+                reason = result.get("message", "Hold failed live validation")
+                choice, source, rejected, selected = fallback, "deterministic_fallback", True, yielding
+                params = choices.get(choice, {})
+        if choice == "SPEED_ADJUST":
+            if not hasattr(self, "_predictive_speed_attempts"):
+                self._predictive_speed_attempts = set()
+            self._predictive_speed_attempts.add(decision_id)
+            if not hasattr(selected, "_engine_predictive_original_target_speed"):
+                selected._engine_predictive_original_target_speed = target
+            selected.assign_speed(params["speed"])
+            selected._sequence_speed_ceiling = selected._engine_predictive_applied_target_speed = params["speed"]
+        elif choice == "ALTITUDE_SEPARATION" and params:
+            if not hasattr(selected, "_separation_original_target_altitude"):
+                selected._separation_original_target_altitude = selected.target_altitude_ft
+            selected.target_vertical_speed_fpm = None
+            selected.assign_altitude(params["altitude"])
+            selected._separation_applied_target_altitude = params["altitude"]
+            selected.separation_status = "CRITICAL CONFLICT"
+        action = choice.split()[0] if choice in choices else "NO_SAFE_ACTION"
+        if repeat:
+            return
+        # Consume this response once. A later conflict must get fresh advice even
+        # if a released hold returns the aircraft to the same route and level.
+        mistral_controller.clear_operational_decision(decision_id)
+        self._predictive_commits[decision_id] = signature, dict(choice=choice, source=source, reason=reason)
+        row = dict(timestamp=datetime.now().astimezone().isoformat(timespec="seconds"),
+                   controller="Arrival", callsign=selected.callsign,
+                   other_aircraft=next(ac.callsign for ac in pair if ac is not selected),
+                   decision=action, instruction=f"{action} for {selected.callsign}", reason=reason,
+                   conflict_waypoint=merge, predicted_merge_separation_nm=distance,
+                   time_to_closest_seconds=seconds, predicted_vertical_ft=vertical,
+                   decision_source=source, validation_result="fallback" if rejected else "validated",
+                   fallback_reason=reason if rejected else None,
+                   groq_explanation=answer["reason"] if answer.get("source") == "Groq" else None)
+        row.update(params)
+        unavailable = []
+        for ac in pair:
+            for option in options[ac.callsign]:
+                if not option["available_levels_ft"]:
+                    route = manager._holding_route_by_id(option["holding_route_id"])
+                    unavailable.append(dict(callsign=ac.callsign, route=route["id"],
+                        level_diagnostics=manager.holding_level_diagnostics(ac, route)))
+        if unavailable:
+            row["hold_failures"] = unavailable
+        if not hasattr(self, "ai_decision_log"):
+            self.ai_decision_log = []
+        self.ai_decision_log.insert(0, row)
+        del self.ai_decision_log[50:]
+        self._count_decision_audit("PREDICTIVE_SEPARATION", source)
+        logging.getLogger(__name__).info("Predictive separation decision %s", row)
 
     @staticmethod
     def _next_common_route_waypoint(first, second):
@@ -4054,8 +4191,8 @@ class SimulationEngine:
             prune_holds(traffic)
         self._restore_shared_waypoint_speeds(traffic)
         self._apply_shared_waypoint_separation(traffic)
-        self._detect_shared_waypoint_conflicts(traffic)
         self._enforce_predictive_separation(traffic)
+        self._detect_shared_waypoint_conflicts(traffic)
         apply_arrival_separation(traffic, self.graph)
         self._record_route_following_actions(traffic)
 

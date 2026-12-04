@@ -15,7 +15,7 @@ class InstructionManager:
 
         controller,
 
-        instruction
+        instruction, *, decision_source=None, committed=False
 
     ):
 
@@ -31,7 +31,7 @@ class InstructionManager:
 
         if (
 
-            aircraft.controller == controller
+            not committed and aircraft.controller == controller
 
             and
 
@@ -57,7 +57,8 @@ class InstructionManager:
 
             "controller": controller,
 
-            "instruction": instruction
+            "instruction": instruction,
+            "decision_source": decision_source
 
         })
 

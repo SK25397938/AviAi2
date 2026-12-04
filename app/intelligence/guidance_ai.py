@@ -422,6 +422,7 @@ class GuidanceAI:
                         if selected_option is not None:
                             applied = self.holding_manager.apply_holding_route(
                                 aircraft, selected_hold, circuits=1,
+                                decision_source=safety.get("decision_source") or "deterministic_fallback",
                                 required_delay_seconds=safety.get("required_delay_seconds"),
                             )
                             if applied.get("success"):
@@ -533,6 +534,8 @@ class GuidanceAI:
                     for option in options:
                         result = self.holding_manager.apply_holding_route(
                             aircraft, option["holding_route_id"], circuits=1,
+                            decision_source=(safety.get("decision_source") if selected_hold == option["holding_route_id"]
+                                             else None) or "deterministic_fallback",
                             required_delay_seconds=safety.get("required_delay_seconds"),
                         )
                         if result.get("success"):

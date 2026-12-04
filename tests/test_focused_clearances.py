@@ -131,7 +131,7 @@ def test_atc_crossing_clearance(engine, monkeypatch, route, fix, level):
 
     def choose(request, prompt, choices, snapshot, fallback):
         requests.append(prompt)
-        assert fallback is None
+        assert fallback in choices
         assert str(level) in choices
         if fix == "DOBVU":
             assert set(choices) == {"15000"}
@@ -140,7 +140,7 @@ def test_atc_crossing_clearance(engine, monkeypatch, route, fix, level):
     monkeypatch.setattr(groq_controller, "operational_choice", choose)
     with monkeypatch.context() as m:
         m.setattr(groq_controller, "operational_choice", lambda *args: {
-            "source": "deterministic_fallback", "choice": str(level)})
+            "status": "pending", "source": None, "choice": None})
         engine.guidance.apply_route_constraints(plane)
         assert plane.active_clearance.event != "STAR_CROSSING"
         assert not engine.instructions.latest()
@@ -223,3 +223,32 @@ def test_arrival_starts_and_manual_spawn_rejection(engine):
     engine.session_mode = "TEST"
     with pytest.raises(ValueError, match="eligible test spawn point"):
         engine.spawn_test_aircraft("T1", "A320", "19.5,73.0", "007")
+
+
+def test_multiple_route_specific_crossings_and_command_history(engine, monkeypatch):
+    from app.intelligence.arrival_ai import groq_controller
+    monkeypatch.setattr(groq_controller, "operational_choice", lambda *args: {
+        "status": "decided", "source": "deterministic_fallback", "choice": args[-1],
+        "reason": "Groq unavailable"})
+    for callsign, rid, fix, altitude in [
+            ("ONE", "001", "DOBVU", 15000), ("TWO", "002", "NM625", 28000),
+            ("THREE", "001", "BB255", 9000), ("FOUR", "001", "DOBVU", 15000)]:
+        route = engine.arrival_routes[rid]["waypoints"]
+        index = next(i for i, w in enumerate(route) if w["name"] == fix)
+        origin = route[index-1]
+        ac = spawn_aircraft(callsign, "A320", origin["latitude"], origin["longitude"])
+        ac.assign_route([w["name"] for w in route])
+        ac.route_index, ac.target_node, ac.arrival_route_id = index, fix, rid
+        ac.altitude_ft = altitude
+        for _ in range(2):
+            engine.guidance.apply_route_constraints(ac)
+    rows = engine.instructions.latest()
+    assert [r["callsign"] for r in rows] == ["ONE", "TWO", "THREE", "FOUR"]
+    assert [r["instruction"] for r in rows] == [
+        "Cross DOBVU at FL150.", "Cross NM625 at FL280.", "Cross BB255 at or below FL090.",
+        "Cross DOBVU at FL150."]
+    assert rows[0]["decision_source"] == "deterministic_fallback"
+    for profiles in [{}, {"DOBVU": {"altitude": {"feet": -1}}},
+                     {"DOBVU": {"altitude": {"type": "bad", "feet": 15000}}}]:
+        assert engine.arrival_ai.crossing_altitude(ac, profiles, 25) is None
+    assert len(rows) == 4
