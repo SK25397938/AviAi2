@@ -21,6 +21,7 @@ MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 FALLBACK_MODEL = os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b")
 REQUEST_TIMEOUT_SECONDS = float(os.getenv("GROQ_TIMEOUT_SECONDS", "2.5"))
 MAX_RETRIES = max(0, int(os.getenv("GROQ_MAX_RETRIES", "2")))
+MAX_RETRY_DELAY_SECONDS = 1.0
 MAX_CONCURRENCY = max(1, int(os.getenv("GROQ_MAX_CONCURRENCY", "2")))
 MAX_QUEUE = max(0, int(os.getenv("GROQ_MAX_QUEUE", "8")))
 # Keep the historical client sentinel for controller integrations and tests.
@@ -68,16 +69,18 @@ def _retry_delay(response, attempt):
                 normalized = str(value).strip().lower()
                 if normalized.endswith("s"):
                     normalized = normalized[:-1]
-                return max(0.0, float(normalized))
+                return min(MAX_RETRY_DELAY_SECONDS, max(0.0, float(normalized)))
             except ValueError:
                 try:
                     retry_at = parsedate_to_datetime(value)
                     if retry_at.tzinfo is None:
                         retry_at = retry_at.replace(tzinfo=timezone.utc)
-                    return max(0.0, (retry_at - datetime.now(timezone.utc)).total_seconds())
+                    return min(MAX_RETRY_DELAY_SECONDS, max(
+                        0.0, (retry_at - datetime.now(timezone.utc)).total_seconds()))
                 except (TypeError, ValueError, OverflowError):
                     pass
-    return min(2.0, 0.25 * (2 ** attempt)) + random.uniform(0, 0.05)
+    return min(MAX_RETRY_DELAY_SECONDS,
+               min(2.0, 0.25 * (2 ** attempt)) + random.uniform(0, 0.05))
 
 
 def _safe_provider_error(error, secret=None):
@@ -154,7 +157,7 @@ def _request_model_with_diagnostics(model, prompt, system_prompt=SYSTEM_PROMPT):
             model, diagnostic["outcome"], diagnostic.get("status_code"),
             diagnostic.get("error_type"), diagnostic.get("error", diagnostic.get("reason")))
         if (diagnostic["outcome"] == "invalid_response" and not diagnostic.get("retryable")) or (
-                response is not None and response.status_code == 429):
+                response is not None and (response.status_code == 429 or response.status_code in {400, 401, 403, 404})):
             break
         if attempt < MAX_RETRIES:
             time.sleep(_retry_delay(response, attempt))

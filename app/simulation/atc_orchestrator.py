@@ -44,7 +44,9 @@ class GeminiProvider:
                 self.model)
             return None, diagnostic
         import requests
-        from app.intelligence.mistral.client import _retry_delay
+        from app.intelligence.mistral.client import (
+            MAX_RETRY_DELAY_SECONDS, _retry_delay,
+        )
         body = {"model": self.model,
                 "messages": [{"role": "system", "content": "Return a JSON object with a recommendation only. Never issue clearances or control aircraft."},
                              {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
@@ -62,7 +64,7 @@ class GeminiProvider:
                 )
                 if response.status_code == 429 and attempt < self.max_retries:
                     from time import sleep
-                    sleep(_retry_delay(response, attempt))
+                    sleep(min(MAX_RETRY_DELAY_SECONDS, _retry_delay(response, attempt)))
                     continue
                 response.raise_for_status()
                 content = response.json()["choices"][0]["message"]["content"]
@@ -107,9 +109,11 @@ class GeminiProvider:
                 diagnostic.get("error_type"), diagnostic.get("error", diagnostic.get("reason")))
             if diagnostic["outcome"] == "invalid_response" and not diagnostic.get("retryable"):
                 break
+            if diagnostic.get("status_code") in {400, 401, 403, 404}:
+                break
             if attempt < self.max_retries:
                 from time import sleep
-                sleep(min(1.0, 0.2 * (2 ** attempt)))
+                sleep(min(MAX_RETRY_DELAY_SECONDS, 0.2 * (2 ** attempt)))
         return None, diagnostic
 
 

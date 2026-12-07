@@ -45,7 +45,7 @@ class AtcOperations:
 
     def __init__(self):
         self._lock = RLock()
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="atc-ops-ai")
+        self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="atc-ops-ai")
         self._pending = None
         self._transactions = []
         self._seen_events = set()
@@ -128,7 +128,7 @@ class AtcOperations:
                 "error": None,
                 "provider_attempts": [],
                 "future": None,
-                "started_epoch": time.time(),
+                "started_monotonic": time.monotonic(),
             }
             prompt = self._decision_prompt(situation)
             if mode == "TOWER":
@@ -287,9 +287,20 @@ class AtcOperations:
             if not isinstance(params, dict) or not params:
                 return None
             if intent:
-                if set(params) != {"runway"} or str(params["runway"]).upper() != str(
-                        situation.get("active_runway", "27")).upper():
+                active_runway = str(situation.get("active_runway", "27")).upper()
+                extra_keys = set(params) - {"runway"}
+                if intent == "takeoff" and extra_keys == {"sid_id"}:
+                    if str(params.get("sid_id", "")) != str(getattr(candidate, "departure_route_id", "")):
+                        return None
+                elif extra_keys:
                     return None
+                if "runway" not in params:
+                    return None
+                raw_runway = str(params["runway"]).strip().upper()
+                normalized_runway = re.sub(r"^(?:RWY|RUNWAY)\s*", "", raw_runway)
+                if normalized_runway != active_runway:
+                    return None
+                value = {**value, "parameters": {"runway": active_runway}}
             return value
 
         attempts = []
@@ -407,13 +418,41 @@ class AtcOperations:
                 self._fail(transaction, "Aircraft disappeared during AI decision")
                 return self._public(transaction)
             future = transaction["future"]
-            if not future.done():
+            if transaction["mode"] == "TOWER":
+                groq_retries = max(0, getattr(groq_client, "MAX_RETRIES", 0))
+                groq_model_count = 1 + int(bool(
+                    getattr(groq_client, "FALLBACK_MODEL", "")
+                    and getattr(groq_client, "FALLBACK_MODEL", "") != getattr(groq_client, "MODEL", "")
+                ))
+                groq_attempts = (groq_retries + 1) * groq_model_count
+                retry_delay_budget = getattr(groq_client, "MAX_RETRY_DELAY_SECONDS", 1.0)
+                groq_budget = (
+                    getattr(groq_client, "REQUEST_TIMEOUT_SECONDS", 2.5) * groq_attempts
+                    + retry_delay_budget * groq_retries * groq_model_count
+                )
                 provider = atc_orchestrator.provider
-                gemini_budget = (getattr(provider, "timeout", 3.0) *
-                                 (getattr(provider, "max_retries", 0) + 1))
-                if datetime.now(timezone.utc).timestamp() - transaction["started_epoch"] > gemini_budget + groq_client.REQUEST_TIMEOUT_SECONDS + 1:
-                    future.cancel()
-                    self._fail(transaction, "AI decision timed out")
+                gemini_retries = max(0, getattr(provider, "max_retries", 0))
+                gemini_budget = (
+                    getattr(provider, "timeout", 3.0) * (gemini_retries + 1)
+                    + retry_delay_budget * gemini_retries
+                    if getattr(provider, "api_key", None) else 0.0
+                )
+                timeout_budget = gemini_budget + groq_budget + 1.0
+            else:
+                groq_attempts = max(1, getattr(groq_client, "MAX_RETRIES", 0) + 1)
+                fallback_model = getattr(groq_client, "FALLBACK_MODEL", "")
+                if fallback_model and fallback_model != getattr(groq_client, "MODEL", ""):
+                    groq_attempts *= 2
+                timeout_budget = (
+                    getattr(groq_client, "REQUEST_TIMEOUT_SECONDS", 2.5) * groq_attempts + 1.0
+                )
+            elapsed = time.monotonic() - transaction["started_monotonic"]
+            if elapsed > timeout_budget and (
+                    transaction["mode"] == "TOWER" or not future.done()):
+                future.cancel()
+                self._fail(transaction, "AI decision timed out")
+                return self._public(transaction)
+            if not future.done():
                 return self._public(transaction)
             try:
                 raw = future.result()
@@ -676,7 +715,9 @@ class AtcOperations:
                     observed &= aircraft.departure_queue_state in {
                         "LINE_UP_AUTHORIZED", "AWAITING_TAKEOFF_CLEARANCE"}
                 elif transaction.get("intent") == "takeoff":
-                    observed &= aircraft.departure_queue_state == "TAKEOFF_AUTHORIZED"
+                    observed &= aircraft.departure_queue_state in {
+                        "TAKEOFF_AUTHORIZED", "TAKEOFF_ROLL",
+                        "DEPARTURE_ROUTE_ACTIVE", "DEPARTED"}
                 else:
                     observed &= (aircraft.phase == "FINAL"
                                  or aircraft.departure_queue_state == "DEPARTED")
@@ -776,12 +817,18 @@ class AtcOperations:
 
     @staticmethod
     def _decision_prompt(situation):
+        tower_rule = ""
+        if situation.get("tower_intent"):
+            runway = situation.get("active_runway", "27")
+            tower_rule = (f" Because tower_intent is {situation['tower_intent']!r}, "
+                          f"parameters MUST be exactly {{\"runway\": \"{runway}\"}}.")
         return ("You are AviAi's ATC operational decision-maker. Use the situation and constraints; "
                 "select exactly one eligible_aircraft.callsign for this command; "
                 "return exactly one JSON object with fields callsign, instruction, parameters, reason, "
                 "confidence, expected_outcome, assumptions, context. parameters must contain only "
-                "applicable keys among altitude_ft, heading_deg, speed_kts, direct_node, runway, sid_id. "
-                "Never exceed listed constraints. If no change is needed, propose a maintain instruction "
+                "applicable keys among altitude_ft, heading_deg, speed_kts, direct_node, runway, sid_id."
+                + tower_rule +
+                " Never exceed listed constraints. If no change is needed, propose a maintain instruction "
                 "with one explicit current parameter. Situation: " + json.dumps(situation))
 
     @staticmethod
@@ -827,7 +874,10 @@ class AtcOperations:
     @staticmethod
     def _procedure_context(engine, aircraft, mode):
         is_departure = (mode == "DEPARTURES" or
-                        (mode == "TOWER" and aircraft.phase == "DEPARTURE"))
+                        (mode == "TOWER" and (
+                            aircraft.phase == "DEPARTURE"
+                            or getattr(aircraft, "departure_queue_state", None) is not None
+                            or getattr(aircraft, "departure_route_id", None) is not None)))
         if is_departure:
             route = engine.departure_routes.get(getattr(aircraft, "departure_route_id", None), {})
             profile = getattr(aircraft, "departure_profile", None) or []
@@ -898,7 +948,8 @@ class AtcOperations:
         if transaction is None:
             return None
         return {key: value for key, value in transaction.items()
-                if key not in {"future", "situation", "baseline", "started_epoch"}} | {
+                if key not in {"future", "situation", "baseline", "started_epoch",
+                               "started_monotonic"}} | {
                     "situation": transaction.get("situation")}
 
     def _trim(self):

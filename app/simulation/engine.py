@@ -1,4 +1,4 @@
-﻿
+
 import json
 import heapq
 import uuid
@@ -4653,6 +4653,8 @@ class SimulationEngine:
             aircraft.state = "LINE_UP"
             aircraft.departure_queue_state = "AWAITING_TAKEOFF_CLEARANCE"
             aircraft.tower_waiting_at_n1_910 = True
+            if 910 in (connector.get("source_nodes") or []):
+                aircraft.assigned_node = 910
             entry["state"] = "AWAITING_TAKEOFF_CLEARANCE"
             return
 
@@ -4672,6 +4674,8 @@ class SimulationEngine:
                 aircraft.state = "LINE_UP"
                 aircraft.departure_queue_state = "AWAITING_TAKEOFF_CLEARANCE"
                 aircraft.tower_waiting_at_n1_910 = True
+                if 910 in (connector.get("source_nodes") or []):
+                    aircraft.assigned_node = 910
                 entry["state"] = "AWAITING_TAKEOFF_CLEARANCE"
                 return
             lon, lat = geometry[index]
@@ -5370,6 +5374,9 @@ class SimulationEngine:
                                 aircraft.assign_speed(8)
                     else:
                         aircraft.assign_speed(0)
+                    continue
+
+                if getattr(aircraft, "phase", "") == "GROUND":
                     continue
 
                 if aircraft.phase == "DEPARTURE":
