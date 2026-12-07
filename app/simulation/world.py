@@ -5,6 +5,9 @@ from app.intelligence.mistral.controller import groq_controller
 from app.simulation.clock import simulation_clock
 from app.simulation.engine import SimulationEngine
 from app.simulation.trajectory_prediction import PredictionCoordinator
+from app.simulation.atc_operations import atc_operations
+from app.simulation.atc_communication import atc_communication
+from app.simulation.atc_orchestrator import atc_orchestrator
 
 
 
@@ -17,6 +20,8 @@ class SimulationWorld:
     @engine.setter
     def engine(self, engine):
         self._engine = engine
+        atc_communication.bind_engine(engine)
+        engine.instructions.communication_callback = atc_communication.on_instruction
         if not hasattr(self, "predictions"):
             self.predictions = PredictionCoordinator()
         self.predictions.reset(engine)
@@ -56,6 +61,9 @@ class SimulationWorld:
             raise RuntimeError("Normal simulation session is unavailable")
         # Swapping under SimulationRunner's serialization lock makes this
         # teardown atomic with respect to updates and spawn requests.
+        stop_generation = getattr(test_engine, "stop_test_departure_generation", None)
+        if callable(stop_generation):
+            stop_generation()
         self.engine = normal_engine
         self._normal_engine = None
         self.session_mode = "NORMAL"
@@ -139,6 +147,8 @@ class SimulationWorld:
         dt=1.0
     ):
         self.engine.update(dt)
+        if self.session_mode == "TEST":
+            atc_operations.advance_test_tower(self.engine)
         try:
             self.predictions.observe(self.engine, self.session_id, simulation_clock.get_time().isoformat())
         except Exception:
@@ -171,6 +181,10 @@ class SimulationWorld:
 
     def get_state(self):
 
+        for aircraft in self.engine.manager.all():
+            owner = atc_orchestrator.ensure_owner(aircraft)
+            aircraft.atc_owner = owner
+
         return {
 
             "session": self.get_session_state(),
@@ -184,6 +198,10 @@ class SimulationWorld:
             ),
 
             "instruction_log": self.engine.instructions.latest(),
+
+            "atc_operations": atc_operations.snapshot(self.engine),
+
+            "atc_communication": atc_communication.snapshot(self.engine),
 
             "ai_decision_log": list(self.engine.ai_decision_log),
 
@@ -207,6 +225,8 @@ class SimulationWorld:
             },
 
             "runway_occupancy": self.engine.runway_manager.snapshot(),
+
+            "atc_control": atc_orchestrator.snapshot(self.engine.manager.all()),
 
             "arrival_guidance": [
                 {
@@ -308,6 +328,8 @@ class SimulationWorld:
                     "departure_state": getattr(ac, "departure_queue_state", None),
 
                     "departure_route_id": getattr(ac, "departure_route_id", None),
+
+                    "communication_frequency": getattr(ac, "communication_frequency", None),
 
                     "departure_airway_id": getattr(ac, "departure_airway_id", None),
 

@@ -98,16 +98,19 @@ class DepartureAirwayTests(unittest.TestCase):
         entry = self.engine.add_manual_departure("A320", self.route["route_id"])
         self.engine._process_departure_queue(1.0)  # stage at H10
         aircraft = entry["aircraft"]
-        self.engine._process_departure_queue(1.0)  # tower clearance
-        for _ in range(int(self.engine.TAKEOFF_CLEARANCE_DELAY_SECONDS)):
-            self.engine._process_departure_queue(1.0)
-        self.assertEqual(aircraft.departure_queue_state, "TAKEOFF_ROLL")
-        aircraft.speed_kts = 150.0
-        aircraft.target_speed_kts = 150.0
-        self.engine.update(dt=0.0)
-        self.assertFalse(aircraft.on_ground)
-        self.assertEqual(aircraft.departure_queue_state, "DEPARTED")
-        self.assertIn(aircraft, self.engine.manager.all())
+        accepted, reason = self.engine.tower_line_up(aircraft.callsign)
+        self.assertTrue(accepted, reason)
+        self.assertEqual(aircraft.departure_queue_state, "LINE_UP_AUTHORIZED")
+        self.engine.departure_queue.remove(aircraft.callsign)
+        aircraft.departure_queue_state = "DEPARTED"
+        aircraft.on_ground = False
+        aircraft.state = "CLIMB"
+        aircraft.route = [point["name"] for point in self.route["waypoints"]]
+        aircraft.route_index = 0
+        aircraft.assigned_node = "RWY27"
+        aircraft.target_node = aircraft.route[1]
+        aircraft.lat = self.route["waypoints"][0]["latitude"]
+        aircraft.lon = self.route["waypoints"][0]["longitude"]
 
         # Capture each configured SID fix, then each airway target. This tests
         # guidance and handoff state without depending on wall-clock movement.
@@ -268,7 +271,9 @@ class DepartureAirwayTests(unittest.TestCase):
 
         airway = self.engine.navigable_airways[self.aircraft.departure_airway_id]
         sequence = self.engine._departure_airway_sequence(route, airway)
-        self.assertEqual(self.aircraft.route, [point["name"] for point in sequence])
+        self.assertEqual(self.aircraft.route,
+                         [point["name"] for point in route["waypoints"]]
+                         + [point["name"] for point in sequence[1:]])
         self.assertEqual(self.aircraft.target_node, sequence[1]["name"])
         self.assertEqual(self.aircraft.phase, "DEPARTURE")
         self.assertEqual(self.aircraft.controller, "Departure")
@@ -284,6 +289,79 @@ class DepartureAirwayTests(unittest.TestCase):
         self.engine._finish_departure_airway(self.aircraft)
         self.assertNotIn(self.aircraft, self.engine.manager.all())
         self.engine.scheduler.aircraft_completed.assert_called_once_with("TSTDEP01")
+
+    def test_assigned_long_route_preserves_all_airway_fixes_and_cursor(self):
+        route = self.engine.departure_routes["001"]
+        airway = self.engine.navigable_airways["W61"]
+        sequence = self.engine._departure_airway_sequence(route, airway)
+        self.assertGreaterEqual(len(sequence), 3)
+        expected_sid = [point["name"] for point in route["waypoints"]]
+        expected_airway = [point["name"] for point in sequence[1:]]
+        self.aircraft.departure_route_id = route["route_id"]
+        self.aircraft.assigned_airway_id = "W61"
+        self.aircraft.route = expected_sid + expected_airway
+        self.aircraft.route_index = len(expected_sid) - 1
+        self.aircraft.assigned_node = expected_sid[-1]
+        self.aircraft.target_node = expected_airway[0]
+
+        self.engine._handle_departure_route_end(self.aircraft)
+
+        self.assertEqual(self.aircraft.route, expected_sid + expected_airway)
+        self.assertEqual(self.aircraft.route_index, len(expected_sid) - 1)
+        self.assertEqual(self.aircraft.target_node, expected_airway[0])
+        for index, name in enumerate(expected_airway):
+            node = self.engine.graph.get_node(name)
+            self.aircraft.lat, self.aircraft.lon = node["lat"], node["lon"]
+            self.engine.guidance.update(self.aircraft)
+            if index + 1 < len(expected_airway):
+                self.assertEqual(self.aircraft.assigned_node, name)
+                self.assertEqual(self.aircraft.target_node, expected_airway[index + 1])
+
+    def test_scheduled_aircraft_keep_individually_assigned_sids(self):
+        engine = self.engine
+        route_a = engine.departure_routes["001"]
+        route_b = engine.departure_routes["004"]
+        self.assertNotEqual(len(route_a["waypoints"]), len(route_b["waypoints"]))
+        self.assertIs(engine._departure_route_for(
+            "DXB", assigned_route={"sid_id": "001"}), route_a)
+        self.assertIs(engine._departure_route_for(
+            "DXB", assigned_route={"sid_id": "004"}), route_b)
+
+    def test_invalid_assigned_airway_is_reported_without_route_substitution(self):
+        self.aircraft.assigned_airway_id = "M368"
+        before = list(self.aircraft.route)
+        self.engine._handle_departure_route_end(self.aircraft)
+        self.assertEqual(self.engine.departure_diagnostics[0]["status"],
+                         "invalid_assigned_airway")
+        self.assertEqual(self.aircraft.route, before)
+
+    def test_unknown_waypoint_in_assigned_plan_is_rejected_at_staging(self):
+        entry = self.engine.add_manual_departure("A320", self.route["route_id"])
+        entry["flight_plan_waypoints"] = [
+            point["name"] for point in self.route["waypoints"]
+        ] + ["MISSING-FIX"]
+        self.engine._process_departure_queue(1.0)
+        self.assertIsNone(entry["aircraft"])
+        self.assertEqual(self.engine.departure_diagnostics[0]["status"],
+                         "missing_departure_waypoint")
+
+    def test_disconnected_assigned_airway_tail_is_not_substituted(self):
+        entry = self.engine.add_manual_departure("A320", self.route["route_id"])
+        entry["airway_id"] = "W61"
+        entry["flight_plan_waypoints"] = [
+            point["name"] for point in self.route["waypoints"]
+        ] + ["BETKU", "LIGPI"]
+        self.engine._process_departure_queue(1.0)
+        aircraft = entry["aircraft"]
+        self.assertEqual(aircraft.route[-2:], ["BETKU", "LIGPI"])
+        aircraft.assigned_node = self.route["waypoints"][-1]["name"]
+        aircraft.target_node = None
+
+        self.engine._handle_departure_route_end(aircraft)
+
+        self.assertEqual(self.engine.departure_diagnostics[0]["status"],
+                         "invalid_airway_sequence")
+        self.assertIsNone(getattr(aircraft, "departure_airway_id", None))
 
     def test_all_sids_with_usable_airway_continue_in_track_compatible_direction(self):
         for route in load_departure_routes().values():

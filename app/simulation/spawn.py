@@ -8,7 +8,9 @@ def spawn_aircraft(
     callsign,
     aircraft_type,
     latitude,
-    longitude
+    longitude,
+    flight_number=None,
+    airline=None,
 ):
 
     performance = get_aircraft_performance(
@@ -20,6 +22,8 @@ def spawn_aircraft(
         callsign=callsign,
 
         aircraft_type=aircraft_type,
+        flight_number=flight_number,
+        airline=airline,
 
         lat=latitude,
 
@@ -38,5 +42,4 @@ def spawn_aircraft(
         vertical_speed_fpm=0
 
     )
-
     return aircraft

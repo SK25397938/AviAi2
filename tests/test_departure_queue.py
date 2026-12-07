@@ -26,6 +26,21 @@ class DepartureQueueTests(unittest.TestCase):
         self.assertEqual([item["position"] for item in snapshot], [1, 2])
         self.assertEqual([item["state"] for item in snapshot], ["QUEUED", "QUEUED"])
 
+    def test_each_entry_retains_its_assigned_route_data(self):
+        route = {"route_id": "001", "name": "SID 001"}
+        first = self.queue.add({
+            "callsign": "AI101", "aircraft_type": "A320",
+            "assigned_route": {"sid_id": "001", "airway_id": "W61"},
+            "flight_plan": {"waypoints": ["RWY27", "FIX1"]},
+        }, route)
+        second = self.queue.add({
+            "callsign": "AI202", "aircraft_type": "A320",
+            "assigned_route": {"sid_id": "004", "airway_id": "V1"},
+        }, {"route_id": "004", "name": "SID 004"})
+        self.assertEqual(first["assigned_route"]["sid_id"], "001")
+        self.assertEqual(first["flight_plan"]["waypoints"], ["RWY27", "FIX1"])
+        self.assertEqual(second["assigned_route"]["sid_id"], "004")
+
     def test_removing_head_preserves_remaining_order(self):
         for callsign in ("AI101", "AI202", "AI303"):
             self.queue.add({"callsign": callsign, "aircraft_type": "A320"}, self.route)
@@ -47,6 +62,14 @@ class RunwayManagerTests(unittest.TestCase):
         self.assertTrue(runway.authorize("DEP01"))
         self.assertFalse(runway.authorize("DEP02"))
         self.assertEqual(runway.snapshot()["state"], "TAKEOFF_AUTHORIZED")
+
+    def test_arrival_reservation_is_distinct_from_physical_occupancy(self):
+        runway = RunwayManager("27")
+        self.assertTrue(runway.acquire("ARR01", "ARRIVAL"))
+        self.assertEqual(runway.snapshot()["state"], "ARRIVAL_RESERVED")
+        self.assertTrue(runway.mark_arrival_occupied("ARR01"))
+        self.assertEqual(runway.snapshot()["state"], "ARRIVAL_OCCUPIED")
+        self.assertTrue(runway.release("ARR01", "27"))
 
     def test_due_scheduled_departures_use_supplied_simulation_time_and_stable_order(self):
         scheduler = TrafficScheduler(initialize=False, database_path=":memory:")
@@ -104,25 +127,14 @@ class DepartureEngineTests(unittest.TestCase):
         self.assertAlmostEqual(aircraft.lat, engine.departure_h10["lat"])
         self.assertAlmostEqual(aircraft.lon, engine.departure_h10["lon"])
 
-        engine._process_departure_queue(1.0)
-        self.assertEqual(entry["state"], "TAKEOFF_AUTHORIZED")
-        self.assertEqual(engine.runway_manager.snapshot()["owner"], aircraft.callsign)
-        self.assertNotEqual(aircraft.state, "TAKEOFF_ROLL")
-
-        engine._process_departure_queue(1.0)
-        self.assertNotEqual(aircraft.state, "TAKEOFF_ROLL")
-        engine._process_departure_queue(1.0)
-        self.assertEqual(aircraft.state, "TAKEOFF_ROLL")
-        self.assertEqual(engine.runway_manager.snapshot()["state"], "DEPARTURE_OCCUPIED")
+        route = engine._tower_taxi_route(aircraft, "RUNWAY")
+        self.assertEqual(route[0], engine.taxi_holding_points["H10"])
+        self.assertEqual(route[-1], 910)
+        accepted, reason = engine.tower_line_up(aircraft.callsign)
+        self.assertTrue(accepted, reason)
+        self.assertEqual(entry["state"], "LINE_UP_AUTHORIZED")
+        self.assertIsNone(engine.runway_manager.snapshot()["owner"])
         self.assertEqual(len(engine.departure_queue.entries()), 2)
-        engine._complete_departure_takeoff(aircraft)
-        self.assertEqual(engine.departure_queue.first()["callsign"], "TSTDEP0002")
-        self.assertEqual(len(engine.manager.all()), 1)
-        engine._process_departure_queue(1.0)
-        self.assertEqual(len(engine.manager.all()), 1)
-        engine._process_departure_queue(1.0)
-        self.assertEqual(len(engine.manager.all()), 2)
-        self.assertEqual(engine.departure_queue.first()["state"], "HOLDING_AT_H10")
 
     def test_arrival_runway_owner_blocks_departure_clearance(self):
         engine = SimulationEngine(session_mode="TEST", session_id="runway-test")

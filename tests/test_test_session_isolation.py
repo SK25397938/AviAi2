@@ -1,4 +1,5 @@
 import pytest
+from types import SimpleNamespace
 
 from app.simulation import world as world_module
 from app.simulation.engine import SimulationEngine
@@ -28,6 +29,7 @@ class FakeEngine:
         self.session_mode = kwargs.get("session_mode", "NORMAL")
         self.session_id = kwargs.get("session_id")
         self.manager = FakeManager()
+        self.instructions = SimpleNamespace(communication_callback=None)
         self.holding_manager = FakeHoldingManager()
         self.approach_reservations = {"APP25": object()}
         self.approach_reservation_status = {"APP25": "PENDING"}
@@ -35,10 +37,14 @@ class FakeEngine:
         self._last_holding_release_diagnostic_at = {"TST0001": 1}
         self.aircraft_db = self.traffic_manager = self.scheduler = self
         self.closed = 0
+        self.generation_stopped = 0
         self.__class__.instances.append(self)
 
     def close(self):
         self.closed += 1
+
+    def stop_test_departure_generation(self):
+        self.generation_stopped += 1
 
 
 def make_world(engine):
@@ -81,6 +87,7 @@ def test_session_swaps_isolated_engine_and_restores_normal_engine(monkeypatch):
     assert restored["session_mode"] == "NORMAL"
     assert world.engine is normal
     assert test_engine.manager.aircraft == []
+    assert test_engine.generation_stopped == 1
     assert not test_engine.approach_reservations
     assert not test_engine.approach_reservation_status
     assert not test_engine.holding_manager._active_holds

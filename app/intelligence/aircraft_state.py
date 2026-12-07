@@ -51,6 +51,9 @@ class AircraftState:
     heading_deg: float
     vertical_speed_fpm: int
 
+    flight_number: Optional[str] = None
+    airline: Optional[str] = None
+
     target_heading_deg: Optional[float] = None
     target_altitude_ft: Optional[int] = None
     target_speed_kts: Optional[int] = None

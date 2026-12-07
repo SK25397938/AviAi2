@@ -1,8 +1,10 @@
-
+﻿
 import json
+import heapq
 import uuid
 import logging
 import math
+import os
 import random
 import time
 import csv
@@ -14,6 +16,7 @@ from app.weather import weather_store
 from app.simulation.manager import AircraftManager
 from app.simulation.departure_queue import DepartureQueue
 from app.simulation.runway_manager import RunwayManager
+from app.simulation.atc_orchestrator import atc_orchestrator
 from app.simulation.clock import simulation_clock
 from app.simulation.holding_manager import HoldingManager
 from app.simulation.spawn import spawn_aircraft
@@ -23,7 +26,6 @@ from app.simulation.traffic_manager import TrafficManager
 from app.simulation.traffic_scheduler import TrafficScheduler
 from app.aircraft.aircraft_type import AIRCRAFT_PERFORMANCE, get_aircraft_performance
 from app.navigation.speed_conversion import mach_to_true_airspeed, true_to_indicated_airspeed
-
 from app.intelligence.instruction_manager import InstructionManager, instruction_manager
 from app.intelligence.arrival_manager import ArrivalManager
 from app.intelligence.arrival_ai import ArrivalAI
@@ -31,9 +33,7 @@ from app.intelligence.guidance_ai import GuidanceAI
 from app.intelligence.approach_ai import ApproachAI
 from app.intelligence.landing_ai import LandingAI
 from app.intelligence.trajectory import apply_arrival_separation
-
 from app.intelligence.mistral.controller import groq_controller as mistral_controller
-
 from app.navigation.runway import Runway
 from app.navigation.centerline import build_centerline
 from app.navigation.grid_builder import build_grid
@@ -56,10 +56,12 @@ from app.config.separation import MIN_HORIZONTAL_SEPARATION_NM
 class SimulationEngine:
 
     MAX_DEPARTURE_AIRWAY_TURN_DEG = 120.0
-    TAKEOFF_CLEARANCE_DELAY_SECONDS = 3.0
+    TAKEOFF_CLEARANCE_DELAY_SECONDS = 0.0
     DEPARTURE_STAGING_DELAY_SECONDS = 2.0
     CRUISE_SPAWN_INTERVAL_SECONDS = 60.0
-    CRUISE_SPAWN_AIRWAYS = ("V1", "W14", "G450", "A474", "B459", "P751", "N571")
+    TEST_DEPARTURE_QUEUE_CAPACITY = 8
+    CRUISE_SPAWN_AIRWAYS = ("V1", "W14", "G450", "A474", "B459", "P751", "N571",
+                           "W28", "Q19", "Q29", "Z1", "G208", "Q1", "W61", "L505")
     CRUISE_AIRCRAFT_TYPES = ("A320", "B737", "A359", "B788", "B77W", "B748", "A388")
 
     SEQUENCING_WINDOW_NM = 35.0
@@ -98,6 +100,29 @@ class SimulationEngine:
             raise ValueError("Configured VABB H10 holding position is unavailable")
         h10_lon, h10_lat = holding_positions[9]["position"]
         self.departure_h10 = {"lat": h10_lat, "lon": h10_lon}
+        self.departure_staging_position = self.departure_h10
+        self.taxi_graph = None
+        self.tower_operational_graph = None
+        self.taxi_holding_points = {}
+        self.taxiway_names = []
+        try:
+            from app.airport.graph.builder import AirportGraphBuilder
+            airport_path = Path(__file__).resolve().parents[2] / "data" / "airports" / "VABB.json"
+            self.taxi_graph = AirportGraphBuilder(airport_path).build()
+            from app.simulation.tower_graph import build_tower_graph
+            self.tower_operational_graph = build_tower_graph(
+                airport_path, Path(__file__).resolve().parents[2] / "data" / "semantics" / "VABB.json")
+            self.taxi_holding_points = dict(self.taxi_graph.holding_points)
+            semantics = json.loads((Path(__file__).resolve().parents[2]
+                                    / "data" / "semantics" / "VABB.json").read_text(encoding="utf-8"))
+            self.taxiway_names = sorted({item.get("name") for item in semantics.get("taxiways", [])
+                                         if isinstance(item.get("name"), str)})
+            h10_node = self.taxi_holding_points.get("H10")
+            if h10_node is not None and h10_node in self.taxi_graph.nodes:
+                point = self.taxi_graph.nodes[h10_node]
+                self.departure_staging_position = {"lat": point.latitude, "lon": point.longitude}
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            logging.getLogger(__name__).warning("VABB taxi graph unavailable: %s", error)
         self._departure_stage_delay = 0.0
         self._departure_call_sequence = 0
 
@@ -125,7 +150,7 @@ class SimulationEngine:
             threshold_lat=airport_lat,
             threshold_lon=airport_lon,
             heading=270,
-            length_nm=25
+            length_nm=float((self.tower_operational_graph or {}).get("runway_length_nm") or 0.0)
         )
         self.runway_manager = RunwayManager(self.runway.ident)
 
@@ -156,6 +181,34 @@ class SimulationEngine:
         self.departure_routes = load_departure_routes()
         self.departure_profiles = load_departure_profiles()
         self.departure_destination_map = load_departure_destination_map()
+        self._test_departure_generation_enabled = (
+            self.session_mode == "TEST"
+            and os.getenv("TEST_MODE_AUTO_DEPARTURES", "true").strip().lower()
+            in {"1", "true", "yes", "on"}
+        )
+        self._test_departure_rng = random.Random()
+        self._test_departure_pending = []
+        self._test_departure_sequence = 0
+        self._test_departure_generation_elapsed = 0.0
+        try:
+            minimum_interval = float(os.getenv(
+                "TEST_MODE_DEPARTURE_INTERVAL_MIN_SECONDS", "25"))
+        except (TypeError, ValueError):
+            minimum_interval = 25.0
+        if not math.isfinite(minimum_interval):
+            minimum_interval = 25.0
+        minimum_interval = max(1.0, minimum_interval)
+        try:
+            maximum_interval = float(os.getenv(
+                "TEST_MODE_DEPARTURE_INTERVAL_MAX_SECONDS", "95"))
+        except (TypeError, ValueError):
+            maximum_interval = 95.0
+        if not math.isfinite(maximum_interval):
+            maximum_interval = 95.0
+        maximum_interval = max(minimum_interval, maximum_interval)
+        self._test_departure_interval_range = (minimum_interval, maximum_interval)
+        self._test_departure_next_interval = self._test_departure_rng.uniform(
+            minimum_interval, maximum_interval)
         self.destination_airports = self._load_destination_airports()
         self.departure_waypoints = {}
         self.shared_arrival_waypoint_groups = self._shared_arrival_waypoint_groups()
@@ -265,6 +318,263 @@ class SimulationEngine:
             self.runway,
             self.graph
         )
+        self.landing_ai.runway_clearance_validator = self._arrival_physically_clear_of_runway
+
+    def _arrival_physically_clear_of_runway(self, aircraft):
+        """Keep arrival ownership until the aircraft reaches its assigned runway exit."""
+        exit_name = getattr(aircraft, "assigned_runway_exit", None)
+        if not exit_name:
+            exit_name = self._select_tower_runway_exit(aircraft)
+            if exit_name is None:
+                return False
+            aircraft.assigned_runway_exit = str(exit_name)
+        if self.runway_manager.owner != aircraft.callsign:
+            return False
+        threshold = next((item for item in (self.tower_operational_graph or {}).get("nodes", [])
+                          if item.get("id") == "RWY27_23FT"), None)
+        if (threshold is None or self._distance_nm_between(
+                {"lat": aircraft.lat, "lon": aircraft.lon},
+                {"lat": threshold["lat"], "lon": threshold["lon"]}) > 0.2):
+            return False
+        aircraft.state = "RUNWAY_EXIT"
+        return False
+
+    def _tower_arrival_exit_route(self, exit_name):
+        """Build threshold-to-exit waypoints only from verified Tower graph edges."""
+        graph = self.tower_operational_graph or {}
+        nodes = {str(item["id"]): item for item in graph.get("nodes", [])}
+        edges = graph.get("edges", [])
+        exit_edge = next((edge for edge in edges
+                          if edge.get("id", "").startswith("RWY27_EXIT_TO_")
+                          and str(edge.get("exit_source_node")) == str(exit_name)
+                          and edge.get("enabled")), None)
+        centerline = [str(item) for item in graph.get("runway_centerline", [])]
+        if not exit_edge or not centerline or "RWY27_23FT" not in nodes:
+            return []
+        join = str(exit_edge.get("runway_join_node", ""))
+        if join not in centerline:
+            return []
+        zero_index = centerline.index("0") if "0" in centerline else None
+        join_index = centerline.index(join)
+        if zero_index is None or join_index > zero_index:
+            return []
+        points = []
+        connector = next((edge for edge in edges
+                          if edge.get("id") == "RWY27_ARRIVAL_THRESHOLD_CONNECTOR"
+                          and edge.get("enabled")), None)
+        if not connector or len(connector.get("geometry", [])) < 2:
+            return []
+        points.extend(reversed(connector["geometry"]))
+        runway_points = [[nodes[item]["lon"], nodes[item]["lat"]]
+                         for item in reversed(centerline[join_index:zero_index + 1])]
+        points.extend(runway_points[1:])
+        branch = list(exit_edge.get("geometry", []))
+        if len(branch) < 2:
+            return []
+        if points and self._distance_nm_between(
+                {"lat": points[-1][1], "lon": points[-1][0]},
+                {"lat": branch[0][1], "lon": branch[0][0]}) > 0.02:
+            return []
+        points.extend(branch[1:])
+        return points
+
+    def _finish_arrival_runway_vacate(self, aircraft):
+        aircraft.runway_vacated = True
+        aircraft.landing_complete = True
+        aircraft.phase = "GROUND"
+        aircraft.state = "TAXI"
+        aircraft.approach_phase = "RUNWAY_EXIT"
+        aircraft.assign_speed(0)
+        if self.runway_manager.owner == aircraft.callsign:
+            self.runway_manager.release(aircraft.callsign, self.runway.ident)
+        self._store_landed_arrival(aircraft)
+        self.manager.remove(aircraft)
+        print(f"ARRIVAL RUNWAY VACATED: {aircraft.callsign}; aircraft removed at assigned exit")
+
+    def _advance_arrival_runway_vacate(self, aircraft, dt):
+        """Move an arrival along its verified runway/exit polyline and remove it at exit."""
+        route = getattr(aircraft, "tower_arrival_exit_route", None)
+        if not route:
+            threshold = next((item for item in (self.tower_operational_graph or {}).get("nodes", [])
+                              if item.get("id") == "RWY27_23FT"), None)
+            if threshold is None:
+                return False
+            target = (threshold["lon"], threshold["lat"])
+            if self._distance_nm_between({"lat": aircraft.lat, "lon": aircraft.lon},
+                                         {"lat": target[1], "lon": target[0]}) > 0.015:
+                self._move_aircraft_toward(aircraft, target, dt)
+                return True
+            aircraft.lat, aircraft.lon = target[1], target[0]
+            aircraft.tower_arrival_at_threshold = True
+            aircraft.state = "RUNWAY_EXIT"
+            exit_name = getattr(aircraft, "assigned_runway_exit", None)
+            if not exit_name:
+                exit_name = self._select_tower_runway_exit(aircraft)
+                if exit_name is None:
+                    aircraft.assign_speed(0)
+                    return True
+                aircraft.assigned_runway_exit = str(exit_name)
+            route = self._tower_arrival_exit_route(exit_name)
+            if not route:
+                aircraft.assign_speed(0)
+                return True
+            aircraft.tower_arrival_exit_route = route
+            aircraft.tower_arrival_exit_index = 1
+        if not route:
+            return False
+        taxi_node = getattr(aircraft, "arrival_exit_taxi_node", None)
+        if taxi_node is not None:
+            self._advance_arrival_exit_taxi(aircraft, dt)
+            return True
+        points = {str(item["id"]): item for item in
+                  (self.tower_operational_graph or {}).get("nodes", [])}
+        runway_start = points.get("0")
+        index = max(0, int(getattr(aircraft, "tower_arrival_exit_index", 0)))
+        while index < len(route):
+            target = route[index]
+            distance = self._distance_nm_between(
+                {"lat": aircraft.lat, "lon": aircraft.lon},
+                {"lat": target[1], "lon": target[0]})
+            if distance <= 0.015:
+                aircraft.lat, aircraft.lon = float(target[1]), float(target[0])
+                aircraft._tower_position_integrated = True
+                if (runway_start and self._distance_nm_between(
+                        {"lat": aircraft.lat, "lon": aircraft.lon},
+                        {"lat": runway_start["lat"], "lon": runway_start["lon"]}) <= 0.001
+                        and self.runway_manager.owner == aircraft.callsign):
+                    self.runway_manager.mark_arrival_occupied(aircraft.callsign)
+                index += 1
+                aircraft.tower_arrival_exit_index = index
+                continue
+            self._move_aircraft_toward(aircraft, target, dt)
+            aircraft.tower_arrival_exit_index = index
+            return True
+        taxi_node = self.taxi_graph.nodes.get(int(getattr(aircraft, "assigned_runway_exit", -1)))
+        if taxi_node is None:
+            self._finish_arrival_runway_vacate(aircraft)
+            return True
+        aircraft.arrival_exit_taxi_node = taxi_node.id
+        from app.airport.routing.astar import AStar
+        destinations = [node_id for node_id in self.taxi_graph.parking_positions.values()
+                        if node_id in self.taxi_graph.nodes]
+        destinations.extend(node_id for node_id in self.taxi_graph.gates.values()
+                            if node_id in self.taxi_graph.nodes)
+        taxi_route = min((AStar(self.taxi_graph).search(taxi_node.id, destination)
+                          for destination in set(destinations)),
+                         key=len, default=[])
+        if len(taxi_route) < 2:
+            self._finish_arrival_runway_vacate(aircraft)
+            return True
+        aircraft.arrival_exit_taxi_route = taxi_route
+        aircraft.arrival_exit_taxi_index = 0
+        aircraft.assigned_node = taxi_node.id
+        aircraft.target_node = taxi_route[1]
+        aircraft.state = "TAXI"
+        aircraft.assign_speed(8)
+        self._advance_arrival_exit_taxi(aircraft, dt)
+        return True
+
+    def _advance_arrival_exit_taxi(self, aircraft, dt):
+        """Continue over the airport graph one taxi node at a time after exit."""
+        route = list(getattr(aircraft, "arrival_exit_taxi_route", []) or [])
+        index = int(getattr(aircraft, "arrival_exit_taxi_index", 0))
+        if not route or index >= len(route) - 1:
+            self._finish_arrival_runway_vacate(aircraft)
+            return
+        node_id = route[index + 1]
+        node = self.taxi_graph.nodes.get(node_id) if self.taxi_graph else None
+        if node is None:
+            self._finish_arrival_runway_vacate(aircraft)
+            return
+        position = {"lat": aircraft.lat, "lon": aircraft.lon}
+        if self._distance_nm_between(position, {"lat": node.latitude,
+                                                "lon": node.longitude}) <= 0.015:
+            aircraft.lat, aircraft.lon = node.latitude, node.longitude
+            aircraft._tower_position_integrated = True
+            index += 1
+            aircraft.arrival_exit_taxi_index = index
+            if index >= len(route) - 1:
+                self._finish_arrival_runway_vacate(aircraft)
+                return
+            next_id = route[index + 1]
+            aircraft.arrival_exit_taxi_node = next_id
+            aircraft.assigned_node = node_id
+            aircraft.target_node = next_id
+            node = self.taxi_graph.nodes[next_id]
+            aircraft.assign_heading(self.guidance.navigator.heading_to_node(
+                aircraft, str(next_id)))
+            aircraft.assign_speed(8)
+        else:
+            aircraft.target_node = node_id
+            aircraft.assign_heading(self.guidance.navigator.heading_to_node(
+                aircraft, str(node_id)))
+            aircraft.assign_speed(8)
+
+    def _move_aircraft_toward(self, aircraft, target, dt):
+        distance = self._distance_nm_between(
+            {"lat": aircraft.lat, "lon": aircraft.lon},
+            {"lat": target[1], "lon": target[0]})
+        if distance <= 0:
+            return
+        speed = max(15.0, float(getattr(aircraft, "speed_kts", 0) or 0))
+        travel_nm = speed * max(0.0, float(dt)) / 3600.0
+        fraction = min(1.0, travel_nm / distance)
+        aircraft.lat += (float(target[1]) - aircraft.lat) * fraction
+        aircraft.lon += (float(target[0]) - aircraft.lon) * fraction
+        aircraft._tower_position_integrated = True
+        dx = float(target[1]) - aircraft.lat
+        dy = (float(target[0]) - aircraft.lon) * math.cos(math.radians(aircraft.lat))
+        aircraft.assign_heading(math.degrees(math.atan2(dy, dx)) % 360)
+
+    def _store_landed_arrival(self, aircraft):
+        self.aircraft_db.upsert(callsign=aircraft.callsign,
+                                aircraft_type=aircraft.aircraft_type,
+                                runway_exit="27", taxiway="23ft")
+        self.scheduler.aircraft_landed(aircraft.callsign)
+
+    def _select_tower_runway_exit(self, aircraft):
+        """Choose the configured RWY27 exit for this aircraft type."""
+        graph = self.tower_operational_graph or {}
+        nodes = {str(item.get("id")): item for item in graph.get("nodes", [])}
+        edges = [item for item in graph.get("edges", [])
+                 if item.get("enabled") and item.get("start") in nodes
+                 and item.get("end") in nodes]
+        centerline = [str(item) for item in graph.get("runway_centerline", [])]
+        if not centerline or not edges or self.taxi_graph is None:
+            return None
+        config_path = Path(__file__).resolve().parents[2] / "data" / "semantics" / "vabb.exits.json"
+        try:
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+        aircraft_type = str(getattr(aircraft, "aircraft_type", "")).upper()
+        aircraft_type_aliases = {
+            "A350-900": "A359", "A350-1000": "A359",
+            "B787-8": "B788", "B787-9": "B789", "B787-10": "B78X",
+            "B777-200": "B772", "B777-200LR": "B77L",
+            "B777-300": "B773", "B777-300ER": "B77W", "B777F": "B77F",
+            "B747-400": "B744", "B747-8": "B748", "B747-8F": "B748F",
+            "A380": "A388",
+        }
+        aircraft_type_names = {aircraft_type,
+                               next((name for name, alias in aircraft_type_aliases.items()
+                                     if alias == aircraft_type), aircraft_type)}
+        exit_by_name = {str(edge.get("exit_name", "")).upper(): edge for edge in edges
+                        if edge.get("id", "").startswith("RWY27_EXIT_TO_")}
+        for spec in config.get("exits", []):
+            name = str(spec.get("taxiway", "")).upper()
+            mapped_types = {str(value).upper() for value in spec.get("aircraft_types", [])}
+            mapped_types.update(aircraft_type_aliases.get(value, value)
+                                for value in tuple(mapped_types))
+            if not aircraft_type_names.intersection(mapped_types):
+                continue
+            edge = exit_by_name.get(name)
+            if not edge:
+                continue
+            target = str(edge.get("exit_source_node", ""))
+            if target.isdigit() and int(target) in self.taxi_graph.nodes:
+                return int(target)
+        return None
 
     def _integrate_mumbai_fir_airways(self):
         """Add ordered Mumbai FIR airway geometry without selecting routes."""
@@ -456,6 +766,26 @@ class SimulationEngine:
                 elif requested:
                     return None
 
+        # A verified shared MELAX fix connects L505 to Q29. Honor that
+        # published continuation for the route selection without adding a
+        # synthetic graph join.
+        if (str(airway_id).upper() == "L505" and continue_connected
+                and not requested and "MELAX" in [name.upper() for name in route]):
+            q29 = self.navigable_airways.get("Q29", {})
+            q29_points = q29.get("waypoints", [])
+            melax_index = next((index for index, point in enumerate(q29_points)
+                                if point["name"].upper() == "MELAX"), None)
+            shared_index = next((index for index, name in enumerate(route)
+                                 if name.upper() == "MELAX"), None)
+            if (melax_index is not None and shared_index is not None
+                    and melax_index + 1 < len(q29_points)):
+                suffix = [point["name"] for point in q29_points[melax_index + 1:]]
+                if all(second in self.graph.neighbors(first)
+                       for first, second in zip(route[:shared_index + 1] + suffix,
+                                                (route[:shared_index + 1] + suffix)[1:])):
+                    route = route[:shared_index + 1] + suffix
+                    transitions["MELAX"] = "Q29"
+
         if len(route) < 2 or any(
             point not in self.graph.nodes for point in route
         ):
@@ -485,7 +815,7 @@ class SimulationEngine:
                                 continue_connected=True, continuation_airways=None):
         """Spawn on either ordered airway end; explicit direction follows joins."""
         airway_id = str(airway_id or "").strip().upper()
-        if airway_id not in self.CRUISE_SPAWN_AIRWAYS:
+        if airway_id not in self._eligible_cruise_spawn_airways():
             raise ValueError(f"Airway {airway_id!r} is not configured as a cruise spawn airway")
         plan = self._cruise_route_for_airway(airway_id, direction, continue_connected,
                                              continuation_airways)
@@ -543,6 +873,32 @@ class SimulationEngine:
         )
         return aircraft
 
+    def _eligible_cruise_spawn_airways(self):
+        """Return configured or requested airways with usable ordered geometry."""
+        available = getattr(self, "navigable_airways", {})
+        requested = getattr(getattr(self, "mumbai_fir_airways", {}),
+                            "get", lambda *_: [])("requested_airways", [])
+        ordered = tuple(dict.fromkeys(
+            airway.upper() for airway in (*self.CRUISE_SPAWN_AIRWAYS, *requested)
+            if airway.upper() in available
+            and available[airway.upper()].get("waypoint_sequence_ordered") is True
+            and available[airway.upper()].get("sequence_status") == "ordered_in_source"
+            and len(available[airway.upper()].get("waypoints", [])) >= 2
+        ))
+        return tuple(airway for airway in ordered
+                     if any(self._cruise_route_for_airway(airway, direction) is not None
+                            for direction in ("forward", "reverse")))
+
+    def _cruise_airway_loads(self):
+        """Count active aircraft against each airway in their assigned route."""
+        loads = {airway: 0 for airway in self._eligible_cruise_spawn_airways()}
+        for aircraft in self.manager.all():
+            for airway in set(str(item).upper() for item in
+                              getattr(aircraft, "cruise_route_airways", []) or []):
+                if airway in loads:
+                    loads[airway] += 1
+        return loads
+
     def _process_cruise_spawns(self, dt):
         if (getattr(self, "session_mode", "NORMAL") == "TEST"
                 or not getattr(self, "normal_generation_allowed", lambda: True)()):
@@ -559,13 +915,22 @@ class SimulationEngine:
         if len(self.manager.all()) >= active_capacity:
             self._cruise_spawn_elapsed = self.CRUISE_SPAWN_INTERVAL_SECONDS
             return
-        pairs = [(ident, direction) for direction in ("forward", "reverse")
-                 for ident in self.CRUISE_SPAWN_AIRWAYS]
-        for offset in range(len(pairs)):
-            index = (self._cruise_spawn_airway_cursor + offset) % len(pairs)
-            airway_id, direction = pairs[index]
-            if self._cruise_route_for_airway(airway_id, direction) is None:
-                continue
+        candidates = []
+        for airway_id in self._eligible_cruise_spawn_airways():
+            for direction in ("forward", "reverse"):
+                plan = self._cruise_route_for_airway(airway_id, direction)
+                if plan is not None:
+                    candidates.append((airway_id, direction, plan))
+        if candidates:
+            loads = self._cruise_airway_loads()
+            least_load = min(loads.get(item[0], 0) for item in candidates)
+            lighter = [item for item in candidates
+                       if loads.get(item[0], 0) <= least_load + 1]
+            # Weighted draw spreads traffic while favoring less-used airway
+            # routes; each valid direction remains independently selectable.
+            weights = [1.0 / (1.0 + loads.get(item[0], 0)) ** 2
+                       for item in lighter]
+            airway_id, direction, _ = random.choices(lighter, weights=weights, k=1)[0]
             try:
                 aircraft_type = self.CRUISE_AIRCRAFT_TYPES[
                     self._cruise_spawn_sequence % len(self.CRUISE_AIRCRAFT_TYPES)
@@ -573,10 +938,12 @@ class SimulationEngine:
                 self.spawn_cruising_aircraft(airway_id, aircraft_type, direction)
             except ValueError as error:
                 logging.getLogger(__name__).warning("Cruise aircraft spawn skipped: %s", error)
-                continue
-            self._cruise_spawn_airway_cursor = (index + 1) % len(pairs)
-            self._cruise_spawn_elapsed = 0.0
-            return
+            else:
+                self._cruise_spawn_airway_cursor = (
+                    self._cruise_spawn_airway_cursor + 1
+                ) % max(1, len(candidates))
+                self._cruise_spawn_elapsed = 0.0
+                return
         self._cruise_spawn_elapsed = self.CRUISE_SPAWN_INTERVAL_SECONDS
 
     def _finish_cruise_route(self, aircraft):
@@ -718,7 +1085,9 @@ class SimulationEngine:
         self,
         aircraft_type,
         callsign,
-        route_id
+        route_id,
+        flight_number=None,
+        airline=None,
     ):
 
         if getattr(self, "session_mode", "NORMAL") == "TEST":
@@ -746,7 +1115,9 @@ class SimulationEngine:
             callsign,
             aircraft_type,
             first_waypoint["latitude"],
-            first_waypoint["longitude"]
+            first_waypoint["longitude"],
+            flight_number=flight_number,
+            airline=airline,
         )
 
         route_nodes = [waypoint["name"] for waypoint in waypoints]
@@ -908,12 +1279,14 @@ class SimulationEngine:
             self.arrival_ai.release_crossing(aircraft, holding=True)
         self._release_approach_reservation(aircraft)
         self.manager.remove(aircraft)
+        self._cancel_tower_departure_handoff(aircraft)
         queued = self.departure_queue.remove(callsign)
         self.runway_manager.release(callsign, self.runway.ident)
         if queued is not None and queued is self.departure_queue.first():
             self._departure_stage_delay = 0.0
         self._last_separation_event_at.pop(callsign, None)
         self._last_holding_release_diagnostic_at.pop(callsign, None)
+        atc_orchestrator.release(aircraft)
         return True
 
     def spawn_due_arrivals(self, dt=1.0):
@@ -977,7 +1350,9 @@ class SimulationEngine:
                 aircraft = self.spawn(
                     aircraft_type=aircraft_data["aircraft_type"],
                     callsign=callsign,
-                    route_id=route_id
+                    route_id=route_id,
+                    flight_number=aircraft_data.get("flight_number"),
+                    airline=aircraft_data.get("airline"),
                 )
 
                 aircraft.arrival_route_id = route_id
@@ -1861,6 +2236,7 @@ class SimulationEngine:
                         if id(first[0]) in held_this_update or id(second[0]) in held_this_update:
                             break
 
+        detected_conflicts.extend(self._detect_held_waypoint_conflicts(aircraft_list))
         detected_conflicts.extend(self._detect_approach_merge_conflicts(aircraft_list))
 
         unique_conflicts = {}
@@ -1907,6 +2283,132 @@ class SimulationEngine:
                           f"distance_to_fix={values.get('distance_to_fix_nm')} NM "
                           f"ETA_to_fix={values.get('eta_to_fix_seconds')} s")
 
+    def _detect_held_waypoint_conflicts(self, aircraft_list):
+        """Coordinate active holding patterns with traffic crossing their protected fix."""
+        if not hasattr(self, "holding_manager"):
+            return []
+        conflicts = []
+        active_holds = [ac for ac in aircraft_list
+                        if self.holding_manager.has_active_holding_route(ac)]
+        if not active_holds:
+            return conflicts
+        horizon = float(getattr(self, "SEQUENCING_DECISION_HORIZON_SECONDS", 1800))
+        minimum_nm = float(getattr(self, "MIN_MERGE_SEPARATION_NM", 6.0))
+        for held in active_holds:
+            hold = self.holding_manager.state_for(held) or {}
+            fix = str(hold.get("rejoin_waypoint") or hold.get("holding_fix") or "").upper()
+            route_id = hold.get("holding_route_id")
+            pattern = self.holding_manager._holding_route_by_id(route_id) or {}
+            geometry = self.holding_manager.racetrack_waypoints(pattern)
+            if not fix or len(geometry) < 2:
+                continue
+            speed = max(1.0, float(getattr(held, "speed_kts", 0) or
+                                   getattr(held, "holding_speed_kts", 0) or 1))
+            circuit_nm = sum(self.holding_manager._distance_nm(a, b)
+                             for a, b in zip(geometry, geometry[1:]))
+            if circuit_nm <= 0:
+                continue
+            start_index = max(0, int(getattr(held, "route_index", 0) or 0))
+            route = list(getattr(held, "route", []) or [])
+            rejoin_index = next((i for i in range(start_index, len(route))
+                                 if str(route[i]).upper() == fix), None)
+            for crossing in aircraft_list:
+                if crossing is held or self.holding_manager.has_active_holding_route(crossing):
+                    continue
+                route = list(getattr(crossing, "route", []) or [])
+                index = int(getattr(crossing, "route_index", 0) or 0)
+                occurrence = next((i for i in range(max(0, index), len(route))
+                                  if str(route[i]).upper() == fix), None)
+                if occurrence is None:
+                    crossing_clearance = getattr(crossing, "crossing_clearance", None) or {}
+                    if str(crossing_clearance.get("fix", "")).upper() != fix:
+                        continue
+                try:
+                    if occurrence is not None:
+                        crossing_node = self.graph.get_node(str(route[index]).upper())
+                        distance = self._distance_nm_between(
+                            {"lat": crossing.lat, "lon": crossing.lon}, crossing_node
+                        )
+                    else:
+                        destination = self.graph.get_node(fix)
+                        distance = self._distance_nm_between(
+                            {"lat": crossing.lat, "lon": crossing.lon}, destination
+                        )
+                except (AttributeError, KeyError, TypeError, ValueError):
+                    distance = float(getattr(crossing, "crossing_clearance", {}).get("distance_nm", 0) or 0)
+                if occurrence is not None and occurrence > index + 1:
+                    previous = self.graph.get_node(str(route[index + 1]).upper())
+                    distance += sum(self._distance_nm_between(
+                        self.graph.get_node(str(route[i]).upper()),
+                        self.graph.get_node(str(route[i + 1]).upper()),
+                    ) for i in range(index + 1, occurrence))
+                crossing_speed = max(1.0, float(getattr(crossing, "speed_kts", 0) or 1))
+                crossing_eta = distance * 3600 / crossing_speed
+                if crossing_eta > horizon:
+                    continue
+                # Approximate next hold-fix passage from the racetrack circuit phase.
+                hold_eta = max(0.0, circuit_nm * 3600 / speed)
+                phase = hold.get("seconds_to_rejoin")
+                if phase is None:
+                    cursor = int(hold.get("holding_rejoin_index", start_index) or 0)
+                    held_route = list(getattr(held, "holding_waypoints", []) or geometry)
+                    cursor = min(max(0, cursor), len(held_route) - 1)
+                    remaining_geometry = held_route[cursor:]
+                    remaining_nm = sum(self.holding_manager._distance_nm(a, b)
+                                       for a, b in zip(remaining_geometry, remaining_geometry[1:]))
+                    phase = remaining_nm * 3600 / speed
+                hold_eta = max(0.0, min(circuit_nm * 3600 / speed, float(phase)))
+                gap_nm = abs(crossing_eta - hold_eta) * max(speed, crossing_speed) / 3600
+                crossing_rate = float(getattr(crossing, "target_vertical_speed_fpm", None)
+                                       or getattr(crossing, "vertical_speed_fpm", 0) or 0)
+                crossing_altitude = float(getattr(crossing, "altitude_ft", 0)) + crossing_rate * crossing_eta / 60
+                held_altitude = float(hold.get("target_holding_level_ft") or
+                                      getattr(held, "holding_altitude_ft", getattr(held, "altitude_ft", 0)))
+                held_rate = float(getattr(held, "target_vertical_speed_fpm", None)
+                                  or getattr(held, "vertical_speed_fpm", 0) or 0)
+                held_altitude_at_fix = held_altitude + held_rate * hold_eta / 60
+                vertical_gap = abs(crossing_altitude - held_altitude_at_fix)
+                if (gap_nm >= minimum_nm
+                        or vertical_gap >= float(getattr(self, "MIN_VERTICAL_SEPARATION_FT", 1000))):
+                    continue
+                conflict = {
+                    "waypoint": fix, "aircraft": (held, crossing),
+                    "routes": self.arrival_routes, "holding_routes": self.holding_routes,
+                    "holding_geometries": {str(route_id): geometry},
+                    "active_runway": getattr(getattr(self, "runway", None), "ident", None),
+                    "conflict_type": "ACTIVE_HOLD_CROSSING", "traffic_snapshot": True,
+                    "predicted_timing": {"first_seconds_to_waypoint": round(hold_eta, 1),
+                        "second_seconds_to_waypoint": round(crossing_eta, 1),
+                        "predicted_separation_nm": round(gap_nm, 2),
+                        "predicted_vertical_separation_ft": round(vertical_gap),
+                        "predicted_levels_ft": {str(held.callsign): round(held_altitude_at_fix),
+                                                 str(crossing.callsign): round(crossing_altitude)},
+                        "holding_circuit_seconds": round(circuit_nm * 3600 / speed, 1),
+                        "holding_geometry_nm": round(circuit_nm, 2),
+                        "rejected_alternatives": ["cross at assigned level", "release hold on predicted conflict"]},
+                    "required_separation_nm": minimum_nm,
+                    "aircraft_timing": {
+                        str(held.callsign): {"eta_to_fix_seconds": round(hold_eta, 1),
+                            "altitude_ft": getattr(held, "altitude_ft", None),
+                            "target_altitude_ft": held_altitude, "speed_kts": speed,
+                            "target_speed_kts": getattr(held, "target_speed_kts", speed),
+                            "route_id": route_id, "active_hold": True},
+                        str(crossing.callsign): {"eta_to_fix_seconds": round(crossing_eta, 1),
+                            "altitude_ft": getattr(crossing, "altitude_ft", None),
+                            "target_altitude_ft": getattr(crossing, "target_altitude_ft", None),
+                            "speed_kts": crossing_speed,
+                            "target_speed_kts": getattr(crossing, "target_speed_kts", crossing_speed),
+                            "route_id": getattr(crossing, "arrival_route_id", None),
+                            "crossing_restriction": getattr(crossing, "crossing_clearance", None),
+                            "climb_descend_rate_fpm": crossing_rate}},
+                    "traffic_context": [],
+                }
+                conflict["priority_callsign"] = str(held.callsign)
+                conflict["trailing_callsign"] = str(crossing.callsign)
+                conflict["decision_source"] = "shared_waypoint_traffic_assessment"
+                conflicts.append(conflict)
+        return conflicts
+
     def _record_ai_conflict_decision(self, result):
         decision = result["decision"]
         conflict = result["conflict"]
@@ -1944,6 +2446,15 @@ class SimulationEngine:
             "predicted_merge_separation_nm": conflict.get("predicted_timing", {}).get("predicted_separation_nm"),
             "prediction_horizon_seconds": conflict.get("predicted_timing", {}).get("prediction_horizon_seconds"),
             "aircraft_timing": conflict.get("aircraft_timing", {}),
+            "conflict_type": conflict.get("conflict_type", "ARRIVAL_MERGE"),
+            "predicted_levels_ft": conflict.get("predicted_timing", {}).get("predicted_levels_ft", {}),
+            "predicted_etas_seconds": {
+                str(callsign): values.get("eta_to_fix_seconds")
+                for callsign, values in conflict.get("aircraft_timing", {}).items()
+            },
+            "chosen_action": decision.get("decision"),
+            "rejected_alternatives": conflict.get("predicted_timing", {}).get("rejected_alternatives", []),
+            "decision_source_detail": conflict.get("decision_source"),
         })
         del self.ai_decision_log[50:]
 
@@ -3689,7 +4200,12 @@ class SimulationEngine:
 
             if any(a.callsign == callsign for a in self.manager.all()):
                 continue
-            route = self._departure_route_for(aircraft_data["destination"])
+            flight_plan = aircraft_data.get("flight_plan") or {}
+            assigned_route = aircraft_data.get("assigned_route") or {}
+            route = self._departure_route_for(
+                aircraft_data.get("destination"), flight_plan=flight_plan,
+                assigned_route=assigned_route,
+            )
             if route is None:
                 print(f"DEPARTURE ROUTE UNAVAILABLE: {callsign} -> {aircraft_data['destination']}")
                 self._record_departure_diagnostic(
@@ -3705,12 +4221,20 @@ class SimulationEngine:
             entry = self.departure_queue.add(aircraft_data, route)
             if entry is None:
                 continue
-            entry["airway_id"] = self._departure_airway_for(
-                route, aircraft_data.get("destination")
+            assigned_airway = (assigned_route.get("airway_id")
+                               or flight_plan.get("airway_id"))
+            entry["airway_id"] = (
+                str(assigned_airway).upper() if assigned_airway else
+                self._departure_airway_for(route, aircraft_data.get("destination"))
             )
-            if entry["airway_id"] is None:
+            assigned_sequence = (assigned_route.get("waypoints")
+                                 or flight_plan.get("waypoints"))
+            if isinstance(assigned_sequence, list) and assigned_sequence:
+                entry["flight_plan_waypoints"] = list(assigned_sequence)
+            if (entry["airway_id"] is None and entry.get("flight_plan_waypoints")
+                    and len(entry["flight_plan_waypoints"]) > len(route["waypoints"])):
                 self._record_departure_diagnostic(
-                    "departure_airway_unavailable", callsign=callsign,
+                    "assigned_airway_unavailable", callsign=callsign,
                     route_id=route["route_id"],
                     sid_exit=route["waypoints"][-1].get("name"),
                     destination=aircraft_data.get("destination"),
@@ -3727,6 +4251,8 @@ class SimulationEngine:
     def add_manual_departure(self, aircraft_type, route_id, callsign=None):
         if getattr(self, "session_mode", "NORMAL") != "TEST":
             raise ValueError("Manual departures are only available in TEST sessions")
+        if len(self.departure_queue.entries()) >= self.TEST_DEPARTURE_QUEUE_CAPACITY:
+            raise ValueError("Test departure queue is full")
         if aircraft_type not in AIRCRAFT_PERFORMANCE:
             raise ValueError("Unknown aircraft type")
         route = self.departure_routes.get(str(route_id))
@@ -3748,6 +4274,97 @@ class SimulationEngine:
         print(f"DEPARTURE QUEUED: {callsign} route {route['route_id']} source=MANUAL")
         return entry
 
+    def _test_departure_batch_size(self):
+        sample = self._test_departure_rng.random()
+        if sample < 0.28:
+            return 0
+        if sample < 0.76:
+            return self._test_departure_rng.randint(1, 3)
+        if sample < 0.96:
+            return self._test_departure_rng.randint(4, 7)
+        return self._test_departure_rng.randint(8, 12)
+
+    def _next_test_departure_callsign(self):
+        active = {str(item.callsign).upper() for item in self.manager.all()}
+        queued = {str(item["callsign"]).upper()
+                  for item in self.departure_queue.entries()}
+        pending = {str(item["callsign"]).upper()
+                   for item in self._test_departure_pending}
+        while True:
+            self._test_departure_sequence += 1
+            callsign = f"TSTAUTO{self._test_departure_sequence:05d}"
+            if callsign not in active | queued | pending:
+                return callsign
+
+    def _new_test_departure_request(self):
+        destinations = self.departure_destination_map or {}
+        route_options = [
+            (destination, self.departure_routes.get(route_id))
+            for destination, route_id in destinations.items()
+        ]
+        route_options = [(destination, route) for destination, route in route_options
+                         if isinstance(route, dict) and route.get("waypoints")
+                         and str(route.get("runway", self.runway.ident)).upper()
+                         == str(self.runway.ident).upper()]
+        if not route_options:
+            self._record_departure_diagnostic("test_departure_generation_unavailable")
+            return None
+        destination, route = self._test_departure_rng.choice(route_options)
+        aircraft_type = self._test_departure_rng.choice(tuple(AIRCRAFT_PERFORMANCE))
+        return {"callsign": self._next_test_departure_callsign(),
+                "aircraft_type": aircraft_type, "destination": destination,
+                "route_id": route["route_id"]}
+
+    def _admit_test_departures(self):
+        while (self._test_departure_pending
+               and len(self.departure_queue.entries()) < self.TEST_DEPARTURE_QUEUE_CAPACITY):
+            request = self._test_departure_pending[0]
+            callsign = str(request["callsign"]).upper()
+            active = {str(item.callsign).upper() for item in self.manager.all()}
+            queued = {str(item["callsign"]).upper()
+                      for item in self.departure_queue.entries()}
+            if callsign in active or callsign in queued:
+                request["callsign"] = self._next_test_departure_callsign()
+            route = self.departure_routes.get(request["route_id"])
+            if not isinstance(route, dict) or not route.get("waypoints"):
+                # Route data is static for a session; retain the request if it
+                # cannot currently be admitted rather than losing it.
+                return
+            entry = self.departure_queue.add(request, route, source="TEST_AUTO")
+            if entry is None:
+                request["callsign"] = self._next_test_departure_callsign()
+                continue
+            self._test_departure_pending.pop(0)
+            self._record_departure_diagnostic(
+                "test_departure_queued", callsign=entry["callsign"],
+                route_id=route["route_id"],
+            )
+
+    def _process_test_departure_generation(self, dt):
+        if (getattr(self, "session_mode", "NORMAL") != "TEST"
+                or not getattr(self, "_test_departure_generation_enabled", False)):
+            return
+        self._admit_test_departures()
+        if self._test_departure_pending:
+            return
+        elapsed = max(0.0, float(dt))
+        self._test_departure_generation_elapsed += elapsed
+        if self._test_departure_generation_elapsed < self._test_departure_next_interval:
+            return
+        self._test_departure_generation_elapsed = 0.0
+        minimum, maximum = self._test_departure_interval_range
+        self._test_departure_next_interval = self._test_departure_rng.uniform(minimum, maximum)
+        for _ in range(self._test_departure_batch_size()):
+            request = self._new_test_departure_request()
+            if request is not None:
+                self._test_departure_pending.append(request)
+        self._admit_test_departures()
+
+    def stop_test_departure_generation(self):
+        self._test_departure_generation_enabled = False
+        self._test_departure_pending.clear()
+        self._test_departure_generation_elapsed = 0.0
+
     def remove_test_departure(self, callsign):
         if getattr(self, "session_mode", "NORMAL") != "TEST":
             raise ValueError("Test session is not active")
@@ -3759,6 +4376,7 @@ class SimulationEngine:
         removed = self.departure_queue.remove(entry["callsign"])
         aircraft = removed.get("aircraft") if removed else None
         if aircraft is not None:
+            self._cancel_tower_departure_handoff(aircraft)
             self.manager.remove(aircraft)
             self.runway_manager.release(aircraft.callsign, self.runway.ident)
         if was_first:
@@ -3787,7 +4405,32 @@ class SimulationEngine:
         aircraft.on_ground = True
         aircraft.state = "HOLDING_AT_H10"
         aircraft.destination = entry.get("destination") or "VABB"
-        aircraft.assign_route([point["name"] for point in route["waypoints"]])
+        planned_waypoints = entry.get("flight_plan_waypoints")
+        names = [point.get("name", point.get("fix")) if isinstance(point, dict)
+                 else str(point) for point in planned_waypoints or []]
+        names = [str(name).strip().upper() if isinstance(name, str) else name
+                 for name in names]
+        sid_names = [point["name"] for point in route["waypoints"]]
+        sid_names = [str(name).strip().upper() for name in sid_names]
+        if names and names[:len(sid_names)] != sid_names:
+            self._record_departure_diagnostic(
+                "flight_plan_sid_mismatch", callsign=entry["callsign"],
+                route_id=route["route_id"],
+            )
+            self.departure_queue.remove(entry["callsign"])
+            return
+        if not names:
+            names = list(sid_names)
+        if any(not isinstance(name, str) or name not in self.graph.nodes for name in names):
+            missing = next((name for name in names
+                            if not isinstance(name, str) or name not in self.graph.nodes), None)
+            self._record_departure_diagnostic(
+                "missing_departure_waypoint", callsign=entry["callsign"],
+                route_id=route["route_id"], waypoint=missing,
+            )
+            self.departure_queue.remove(entry["callsign"])
+            return
+        aircraft.assign_route(names)
         aircraft.departure_waypoints = route["waypoints"]
         aircraft.departure_route_id = route["route_id"]
         aircraft.assigned_airway_id = (entry.get("airway_id") or
@@ -3796,16 +4439,30 @@ class SimulationEngine:
                                         ))
         aircraft.flight_plan_cruise_altitude_ft = entry.get("flight_plan_cruise_altitude_ft")
         aircraft.departure_profile = profile
+        aircraft.flight_number = entry.get("flight_number")
+        aircraft.airline = entry.get("airline")
         aircraft.departure_profile_available = profile is not None
         aircraft.departure_queue_entry_id = entry["entry_id"]
         aircraft.departure_queue_state = "HOLDING_AT_H10"
-        aircraft.controller = "Departure"
+        aircraft.controller = "Tower"
+        aircraft.state = "HOLDING_AT_H10"
+        aircraft.on_ground = True
+        aircraft.lat = float(self.departure_h10["lat"])
+        aircraft.lon = float(self.departure_h10["lon"])
+        aircraft.assigned_node = None
+        aircraft.target_node = None
+        aircraft.assign_speed(0)
+        aircraft.departure_queue_state = "HOLDING_AT_H10"
+        entry["state"] = "HOLDING_AT_H10"
+        entry["taxi_clearance_issued"] = True
+        atc_orchestrator.ensure_owner(aircraft, "TOWER")
         if getattr(self, "session_mode", "NORMAL") == "TEST":
             aircraft.test_session_id = self.session_id
             aircraft.test_spawned = True
         entry["aircraft"] = aircraft
         entry["state"] = "HOLDING_AT_H10"
         self.manager.add(aircraft)
+        atc_orchestrator.ensure_owner(aircraft, "TOWER")
         logging.getLogger(__name__).info("Departure %s staged at H10", aircraft.callsign)
 
     def _process_departure_queue(self, dt):
@@ -3821,37 +4478,12 @@ class SimulationEngine:
                 self._stage_next_departure()
             return
         aircraft = entry["aircraft"]
-        if entry["state"] == "HOLDING_AT_H10":
-            if self.runway_manager.authorize(aircraft.callsign):
-                entry["state"] = "TAKEOFF_AUTHORIZED"
-                entry["takeoff_at"] = self.TAKEOFF_CLEARANCE_DELAY_SECONDS
-                entry["last_wait_reason"] = None
-                aircraft.state = "TAKEOFF_AUTHORIZED"
-                aircraft.departure_queue_state = "TAKEOFF_AUTHORIZED"
-                print(f"TOWER TAKEOFF CLEARANCE: {aircraft.callsign} runway {self.runway.ident}")
-                message = f"Cleared for takeoff runway {self.runway.ident}, SID {entry['route_name']}."
-                weather = weather_store.custom_weather if not weather_store.live_weather else None
-                if weather and weather.icao.upper() == "VABB":
-                    message += f" Wind {weather.wind_direction:03d} degrees at {weather.wind_speed} knots."
-                # Navigation and separation both write clearance.altitude_ft.
-                # Only an explicit, active ATC clearance belongs in Tower readback.
-                assigned = (aircraft.active_clearance.altitude_ft
-                            if not aircraft.active_clearance.completed else None)
-                if assigned is not None:
-                    message += f" Assigned altitude {assigned:g} feet."
-                planned = aircraft.flight_plan_cruise_altitude_ft
-                if type(planned) in (float, int) and math.isfinite(planned) and planned > 0:
-                    message += f" Flight-planned cruise {planned:g} feet."
-                self.instructions.issue(aircraft, "Tower", message)
-            else:
-                reason = f"runway owned by {self.runway_manager.owner}"
-                if entry.get("last_wait_reason") != reason:
-                    logging.getLogger(__name__).info("Departure %s holding at H10: %s",
-                                                     aircraft.callsign, reason)
-                    entry["last_wait_reason"] = reason
+        if entry["state"] in {"TAXI_TO_HOLD", "HOLDING_AT_H10", "LINE_UP_AUTHORIZED", "AWAITING_TAKEOFF_CLEARANCE"}:
+            self._process_tower_departure(entry, aircraft, dt)
             return
         if entry["state"] == "TAKEOFF_AUTHORIZED":
-            if self.runway_manager.owner != aircraft.callsign:
+            if (self.runway_manager.owner != aircraft.callsign
+                    or not self._tower_takeoff_safe(aircraft)):
                 print(f"TOWER CLEARANCE REVOKED: {aircraft.callsign}; runway ownership changed")
                 self.instructions.issue(aircraft, "Tower", f"Takeoff clearance revoked runway {self.runway.ident}, runway ownership changed.")
                 entry["state"] = "HOLDING_AT_H10"
@@ -3859,7 +4491,12 @@ class SimulationEngine:
                 aircraft.departure_queue_state = "HOLDING_AT_H10"
                 entry["takeoff_at"] = None
                 return
-            entry["takeoff_at"] -= max(0.0, float(dt))
+            takeoff_at = entry.get("takeoff_at")
+            if takeoff_at is None:
+                # An authorized entry without a scheduled takeoff time is not
+                # currently counting down. Leave it queued until scheduled.
+                return
+            entry["takeoff_at"] = float(takeoff_at) - max(0.0, float(dt))
             if entry["takeoff_at"] <= 0:
                 if not self.runway_manager.acquire(aircraft.callsign, "DEPARTURE"):
                     entry["state"] = "HOLDING_AT_H10"
@@ -3872,23 +4509,440 @@ class SimulationEngine:
                 entry["state"] = "TAKEOFF_ROLL"
                 aircraft.state = "TAKEOFF_ROLL"
                 aircraft.departure_queue_state = "TAKEOFF_ROLL"
-                aircraft.lat = float(self.runway.threshold_lat)
-                aircraft.lon = float(self.runway.threshold_lon)
+                aircraft.tower_departure_handoff_remaining_s = None
+                aircraft.target_node = None
+                aircraft.tower_waiting_at_n1_910 = False
                 profile = getattr(aircraft, "departure_profile", None)
                 aircraft.assign_speed(float(profile[0].get("ias_kt") or 150)
                                       if profile else 150.0)
                 print(f"TAKEOFF ROLL: {aircraft.callsign}")
-                self.instructions.issue(aircraft, "Tower", f"Takeoff roll commenced runway {self.runway.ident}.")
+
+    def _process_tower_departure(self, entry, aircraft, dt):
+        """Advance a queued departure by taxi to H10 and validated line-up/takeoff."""
+        hold_id = self.taxi_holding_points.get("H10")
+        hold_node = self.taxi_graph.nodes.get(hold_id) if self.taxi_graph and hold_id is not None else None
+        if entry["state"] == "TAXI_TO_HOLD":
+            if hold_node is None:
+                entry["last_wait_reason"] = "configured H10 taxi node unavailable"
+                aircraft.assign_speed(0)
+                return
+            target = {"lat": float(hold_node.latitude), "lon": float(hold_node.longitude)}
+            if self._distance_nm_between({"lat": aircraft.lat, "lon": aircraft.lon}, target) <= 0.015:
+                aircraft.assign_speed(0)
+                aircraft.state = "HOLDING_AT_H10"
+                aircraft.departure_queue_state = "HOLDING_AT_H10"
+                entry["state"] = "HOLDING_AT_H10"
+                self.runway_manager.release(aircraft.callsign, self.runway.ident)
+                if getattr(self, "session_mode", "NORMAL") != "TEST":
+                    self.tower_line_up(aircraft.callsign)
+                return
+            if not entry.get("taxi_clearance_issued"):
+                start = self._nearest_taxi_node(aircraft.lat, aircraft.lon)
+                if (start is None or self._distance_nm_between(
+                        {"lat": aircraft.lat, "lon": aircraft.lon},
+                        {"lat": self.taxi_graph.nodes[start].latitude,
+                         "lon": self.taxi_graph.nodes[start].longitude}) > 0.015):
+                    entry["last_wait_reason"] = "no taxi edge starts at the aircraft's physical position"
+                    aircraft.assign_speed(0)
+                    return
+                route = self._tower_taxi_route(aircraft, "H10")
+                if len(route) < 2:
+                    entry["last_wait_reason"] = "no verified connected route to configured H10"
+                    aircraft.assign_speed(0)
+                    return
+                aircraft.taxi_route = route
+                aircraft.taxi_index = 0
+                entry["taxi_clearance_issued"] = True
+                taxiway = "N1" if "N1" in self.taxiway_names else "assigned taxi route"
+                self.instructions.issue(aircraft, "Tower", f"Taxi via {taxiway} to holding point H10, hold short runway 27.")
+            route = list(getattr(aircraft, "taxi_route", []) or [])
+            index = max(0, int(getattr(aircraft, "taxi_index", 0)))
+            if len(route) < 2 or index + 1 >= len(route):
+                aircraft.assign_speed(0)
+                return
+            target_node = self.taxi_graph.nodes.get(route[index + 1])
+            if target_node is None:
+                aircraft.assign_speed(0)
+                return
+            distance = self._distance_nm_between({"lat": aircraft.lat, "lon": aircraft.lon},
+                                                 {"lat": target_node.latitude, "lon": target_node.longitude})
+            if distance <= 0.015:
+                aircraft.lat, aircraft.lon = float(target_node.latitude), float(target_node.longitude)
+                aircraft.taxi_index = index + 1
+                aircraft.assigned_node = route[aircraft.taxi_index]
+                if aircraft.taxi_index >= len(route) - 1:
+                    aircraft.assign_speed(0)
+                    aircraft.state = "HOLDING_AT_H10"
+                    aircraft.departure_queue_state = "HOLDING_AT_H10"
+                    entry["state"] = "HOLDING_AT_H10"
+                    return
+                index = aircraft.taxi_index
+                target_node = self.taxi_graph.nodes.get(route[index + 1])
+                if target_node is None:
+                    aircraft.assign_speed(0)
+                    return
+            dx = float(target_node.latitude) - aircraft.lat
+            dy = (float(target_node.longitude) - aircraft.lon) * math.cos(math.radians(aircraft.lat))
+            aircraft.assign_heading(math.degrees(math.atan2(dy, dx)) % 360)
+            aircraft.assign_speed(8)
+            aircraft.state = "TAXI"
+            aircraft.phase = "GROUND"
+            aircraft.on_ground = True
+            return
+
+        if entry["state"] == "HOLDING_AT_H10":
+            # Keep stopped until a tower operator issues line-up clearance.
+            aircraft.assign_speed(0)
+            return
+
+        if entry["state"] == "LINE_UP_AUTHORIZED":
+            connector = getattr(aircraft, "tower_departure_connector", None)
+            if connector:
+                self._advance_tower_departure_connector(entry, aircraft, connector)
+                return
+            route = list(getattr(aircraft, "taxi_route", []) or [])
+            index = max(0, int(getattr(aircraft, "taxi_index", 0)))
+            if len(route) < 2 or index >= len(route) - 1:
+                return
+            target_node = self.taxi_graph.nodes.get(route[index + 1])
+            if target_node is None:
+                return
+            distance = self._distance_nm_between({"lat": aircraft.lat, "lon": aircraft.lon},
+                                                 {"lat": target_node.latitude, "lon": target_node.longitude})
+            if distance <= 0.015:
+                aircraft.lat, aircraft.lon = float(target_node.latitude), float(target_node.longitude)
+                aircraft.taxi_index = index + 1
+                aircraft.assigned_node = route[aircraft.taxi_index]
+                if aircraft.taxi_index >= len(route) - 1:
+                    aircraft.assign_speed(0)
+                    aircraft.state = "LINE_UP"
+                    entry["state"] = "AWAITING_TAKEOFF_CLEARANCE"
+                    aircraft.departure_queue_state = entry["state"]
+                    return
+                index = aircraft.taxi_index
+                target_node = self.taxi_graph.nodes.get(route[index + 1])
+                if target_node is None:
+                    aircraft.assign_speed(0)
+                    return
+            dx = float(target_node.latitude) - aircraft.lat
+            dy = (float(target_node.longitude) - aircraft.lon) * math.cos(math.radians(aircraft.lat))
+            aircraft.assign_heading(math.degrees(math.atan2(dy, dx)) % 360)
+            aircraft.assign_speed(8)
+            aircraft.state = "TAXI_TO_RUNWAY"
+            aircraft.phase = "GROUND"
+            aircraft.on_ground = True
+            return
+
+        if entry["state"] == "AWAITING_TAKEOFF_CLEARANCE":
+            aircraft.assign_speed(0)
+            return
+
+    def _advance_tower_departure_connector(self, entry, aircraft, connector):
+        """Move only along verified N1 geometry; stop at its unconnected endpoint."""
+        geometry = connector.get("geometry", [])
+        index = max(0, int(getattr(aircraft, "tower_departure_connector_index", 0)))
+        if not connector.get("enabled") or len(geometry) < 2:
+            entry["last_wait_reason"] = "verified N1 connector geometry unavailable"
+            aircraft.assign_speed(0)
+            return
+        if index >= len(geometry):
+            entry["last_wait_reason"] = (
+                "no verified operational geometry connects source node 910 to RWY27"
+            )
+            aircraft.assign_speed(0)
+            aircraft.state = "LINE_UP"
+            aircraft.departure_queue_state = "AWAITING_TAKEOFF_CLEARANCE"
+            aircraft.tower_waiting_at_n1_910 = True
+            entry["state"] = "AWAITING_TAKEOFF_CLEARANCE"
+            return
+
+        lon, lat = geometry[index]
+        target = {"lat": float(lat), "lon": float(lon)}
+        distance = self._distance_nm_between(
+            {"lat": aircraft.lat, "lon": aircraft.lon}, target)
+        if distance <= 0.005:
+            aircraft.lat, aircraft.lon = target["lat"], target["lon"]
+            index += 1
+            aircraft.tower_departure_connector_index = index
+            if index >= len(geometry):
+                entry["last_wait_reason"] = (
+                    "no verified operational geometry connects source node 910 to RWY27"
+                )
+                aircraft.assign_speed(0)
+                aircraft.state = "LINE_UP"
+                aircraft.departure_queue_state = "AWAITING_TAKEOFF_CLEARANCE"
+                aircraft.tower_waiting_at_n1_910 = True
+                entry["state"] = "AWAITING_TAKEOFF_CLEARANCE"
+                return
+            lon, lat = geometry[index]
+            target = {"lat": float(lat), "lon": float(lon)}
+        dx = target["lat"] - aircraft.lat
+        dy = (target["lon"] - aircraft.lon) * math.cos(math.radians(aircraft.lat))
+        aircraft.assign_heading(math.degrees(math.atan2(dy, dx)) % 360)
+        aircraft.assign_speed(8)
+        aircraft.state = "TAXI_TO_RUNWAY"
+        aircraft.phase = "GROUND"
+        aircraft.on_ground = True
+    def _tower_takeoff_safe(self, aircraft):
+        """Deterministic last-moment runway occupancy and traffic validation."""
+        from app.simulation.tower_runway_prediction import departure_availability
+
+        if self.runway_manager.owner not in (None, aircraft.callsign):
+            return False
+        if aircraft.state not in {"LINE_UP", "LINE_UP_AUTHORIZED",
+                                   "AWAITING_TAKEOFF_CLEARANCE", "TAKEOFF_AUTHORIZED"}:
+            return False
+        return departure_availability(self, aircraft)["available"]
+
+    def tower_line_up(self, callsign):
+        from app.simulation.tower_runway_prediction import departure_availability
+
+        entry = self.departure_queue.first()
+        aircraft = entry.get("aircraft") if entry else None
+        if not aircraft or entry.get("callsign") != str(callsign).upper():
+            return False, "aircraft is not the active departure"
+        if entry.get("state") != "HOLDING_AT_H10" or aircraft.state != "HOLDING_AT_H10":
+            return False, "aircraft is not stopped at H10"
+        if self.runway_manager.owner is not None:
+            return False, "runway is occupied"
+        if not departure_availability(self, aircraft)["available"]:
+            return False, "predicted arrival separation is insufficient"
+        if self._distance_nm_between(
+                {"lat": aircraft.lat, "lon": aircraft.lon}, self.departure_h10) > 0.015:
+            return False, "aircraft is not physically at configured H10"
+        runway_node = self.taxi_graph.nodes.get(910) if self.taxi_graph else None
+        if runway_node is None:
+            return False, "verified runway-entry node 910 unavailable"
+        aircraft.lat, aircraft.lon = float(runway_node.latitude), float(runway_node.longitude)
+        aircraft.assigned_node = 910
+        aircraft.target_node = None
+        aircraft.route_index = -1
+        aircraft.taxi_route = [910]
+        aircraft.taxi_index = 0
+        aircraft.tower_departure_connector = None
+        aircraft.tower_departure_connector_index = 0
+        aircraft.tower_waiting_at_n1_910 = False
+        aircraft.assigned_runway = self.runway.ident
+        aircraft.clearance.runway = self.runway.ident
+        aircraft.clearance.direct_node = None
+        aircraft.phase = "GROUND"
+        aircraft.on_ground = True
+        aircraft.assign_speed(0)
+        entry["state"] = "AWAITING_TAKEOFF_CLEARANCE"
+        aircraft.departure_queue_state = entry["state"]
+        aircraft.state = "LINE_UP"
+        self.instructions.issue(aircraft, "Tower", "Line up and wait runway 27.")
+        return True, "line-up clearance issued"
+
+    def tower_taxi_clearance(self, callsign, destination="H10"):
+        aircraft = next((item for item in self.manager.all()
+                         if item.callsign.upper() == str(callsign).upper()), None)
+        if aircraft is None or not getattr(aircraft, "on_ground", False):
+            return False, "aircraft is not on the ground"
+        if self.runway_manager.owner == aircraft.callsign:
+            return False, "aircraft still occupies the runway"
+        target = str(destination).upper()
+        if target not in self.taxi_holding_points:
+            return False, "unknown configured holding point"
+        route = self._tower_taxi_route(aircraft, target)
+        if len(route) < 2:
+            return False, "no configured taxi route from the aircraft position"
+        start_node = self.taxi_graph.nodes.get(route[0])
+        if start_node is None or self._distance_nm_between(
+                {"lat": aircraft.lat, "lon": aircraft.lon},
+                {"lat": start_node.latitude, "lon": start_node.longitude}) > 0.015:
+            return False, "taxi graph does not meet the aircraft's physical position"
+        aircraft.taxi_route = route
+        aircraft.taxi_index = 0
+        aircraft.assigned_node = route[0]
+        aircraft.target_node = route[1]
+        aircraft.phase = "GROUND"
+        aircraft.state = "TAXI"
+        aircraft.controller = "Tower"
+        aircraft.assign_speed(8)
+        if getattr(aircraft, "departure_queue_entry_id", None):
+            entry = next((item for item in self.departure_queue.entries()
+                          if item.get("callsign") == aircraft.callsign), None)
+            if entry:
+                entry["state"] = "TAXI_TO_HOLD"
+                entry["taxi_clearance_issued"] = True
+                aircraft.departure_queue_state = "TAXI_TO_HOLD"
+        atc_orchestrator.ensure_owner(aircraft, "TOWER")
+        self.instructions.issue(aircraft, "Tower", f"Taxi via assigned airport route to holding point {target}.")
+        return True, "taxi clearance issued"
+
+    def tower_takeoff_clearance(self, callsign):
+        entry = self.departure_queue.first()
+        aircraft = entry.get("aircraft") if entry else None
+        if not aircraft or entry.get("callsign") != str(callsign).upper():
+            return False, "aircraft is not the active departure"
+        if entry.get("state") != "AWAITING_TAKEOFF_CLEARANCE" or aircraft.state not in {
+                "LINE_UP", "LINE_UP_AUTHORIZED"}:
+            return False, "aircraft is not lined up and stopped"
+        if not self._tower_takeoff_safe(aircraft):
+            return False, "runway occupancy or traffic check failed"
+        runway_node = self.taxi_graph.nodes.get(910) if self.taxi_graph else None
+        if runway_node is None or getattr(aircraft, "assigned_node", None) != 910 or self._distance_nm_between(
+                {"lat": aircraft.lat, "lon": aircraft.lon},
+                {"lat": runway_node.latitude, "lon": runway_node.longitude}) > 0.015:
+            return False, "aircraft is not physically at verified runway-entry node 910"
+        if not self.runway_manager.authorize(aircraft.callsign):
+            return False, "runway is occupied"
+        entry["state"] = "TAKEOFF_AUTHORIZED"
+        entry["takeoff_at"] = None
+        aircraft.state = "TAKEOFF_AUTHORIZED"
+        aircraft.departure_queue_state = entry["state"]
+        self.instructions.issue(aircraft, "Tower", f"Cleared for takeoff runway 27, SID {entry['route_name']}.")
+        # Complete the SID and controller transition before the simulation's
+        # next normal aircraft update can advance takeoff physics.
+        aircraft.phase = "DEPARTURE"
+        aircraft.tower_departure_handoff_remaining_s = 0.0
+        profile = getattr(aircraft, "departure_profile", None)
+        aircraft.assign_speed(float(profile[0].get("ias_kt") or 150)
+                              if profile else 150.0)
+        self._advance_tower_departure_handoffs([aircraft], 0)
+        entry["state"] = "DEPARTURE_ROUTE_ACTIVE"
+        return True, "takeoff clearance issued"
 
     def _complete_departure_takeoff(self, aircraft):
-        if getattr(aircraft, "departure_queue_state", None) not in {"TAKEOFF_ROLL", "TAKEOFF_AUTHORIZED"}:
+        if getattr(aircraft, "departure_queue_state", None) not in {
+                "TAKEOFF_ROLL", "TAKEOFF_AUTHORIZED", "DEPARTURE_ROUTE_ACTIVE"}:
             return
-        if not self.runway_manager.release(aircraft.callsign, self.runway.ident):
-            return
+        self._cancel_tower_departure_handoff(aircraft)
         aircraft.departure_queue_state = "DEPARTED"
         self.departure_queue.remove(aircraft.callsign)
         self._departure_stage_delay = self.DEPARTURE_STAGING_DELAY_SECONDS
-        print(f"DEPARTURE RUNWAY VACATED: {aircraft.callsign}; runway released")
+
+    @staticmethod
+    def _cancel_tower_departure_handoff(aircraft):
+        aircraft.tower_departure_handoff_remaining_s = None
+
+    def _advance_tower_departure_handoffs(self, aircraft_list, dt):
+        """Transfer a cleared departure directly from node 910 to its assigned SID."""
+        elapsed = max(0.0, float(dt))
+        active_ids = {id(aircraft) for aircraft in self.manager.all()}
+        for aircraft in aircraft_list:
+            remaining = getattr(aircraft, "tower_departure_handoff_remaining_s", None)
+            if remaining is None:
+                continue
+            if id(aircraft) not in active_ids or aircraft.phase != "DEPARTURE":
+                self._cancel_tower_departure_handoff(aircraft)
+                continue
+            remaining = max(0.0, float(remaining) - elapsed)
+            aircraft.tower_departure_handoff_remaining_s = remaining
+            if remaining > 1e-9:
+                continue
+            route_id = getattr(aircraft, "departure_route_id", None)
+            sid_route = (self.departure_routes.get(str(route_id))
+                         or self.departure_routes.get(route_id))
+            sid = list((sid_route or {}).get("waypoints", []) or [])
+            sid_names = [str(point.get("name", "")).strip().upper()
+                         for point in sid if isinstance(point, dict)]
+            if (not sid or len(sid_names) != len(sid)
+                    or any(not name for name in sid_names)):
+                logging.getLogger(__name__).error(
+                    "Departure %s cannot hand off: assigned SID route %s is unavailable or invalid",
+                    aircraft.callsign, route_id,
+                )
+                continue
+            # Reinitialize guidance with the aircraft's actual assigned SID,
+            # then make node 910 the captured origin so the first SID fix is
+            # the active target. Keep physical position and ground state intact.
+            aircraft.assign_route(sid_names)
+            aircraft.departure_waypoints = sid
+            aircraft.departure_route_id = sid_route.get("route_id", route_id)
+            aircraft.route_index = -1
+            aircraft.assigned_node = 910
+            aircraft.target_node = sid_names[0]
+            aircraft.clearance.direct_node = sid_names[0]
+            aircraft._guidance_previous_position = None
+            aircraft._guidance_previous_target = None
+            first_fix = sid[0]
+            altitude = (first_fix or {}).get("altitude", {})
+            feet = altitude.get("feet")
+            if feet is not None:
+                feet = float(feet)
+                constraint_type = altitude.get("type")
+                current_target = float(getattr(aircraft, "target_altitude_ft", 0) or 0)
+                if constraint_type == "AT_OR_ABOVE":
+                    aircraft.assign_altitude(max(current_target, feet))
+                elif constraint_type == "AT_OR_BELOW":
+                    aircraft.assign_altitude(min(current_target, feet) if current_target > 0 else feet)
+                elif constraint_type in {"AT", "EXACTLY"}:
+                    aircraft.assign_altitude(feet)
+            speed = (first_fix or {}).get("speed", {})
+            if speed.get("type") == "MAX" and speed.get("knots") is not None:
+                aircraft.assign_speed(min(float(aircraft.target_speed_kts),
+                                          float(speed["knots"])))
+            elif speed.get("type") == "AT" and speed.get("knots") is not None:
+                aircraft.assign_speed(float(speed["knots"]))
+            if self.runway_manager.owner == aircraft.callsign:
+                self.runway_manager.release(aircraft.callsign, self.runway.ident)
+            elif self.runway_manager.owner is not None:
+                logging.getLogger(__name__).error(
+                    "Departure %s reached SID handoff while runway owner is %s",
+                    aircraft.callsign, self.runway_manager.owner,
+                )
+            aircraft.departure_queue_state = "DEPARTURE_ROUTE_ACTIVE"
+            aircraft.state = "DEPARTURE_ROUTE_ACTIVE"
+            aircraft.phase = "DEPARTURE"
+
+            current_owner = atc_orchestrator.owner(aircraft)
+            if current_owner == "TOWER":
+                handoff = atc_orchestrator.handoff(
+                    aircraft, "DEPARTURE", "takeoff clearance; direct SID transition",
+                    traffic_context=[{"callsign": item.callsign, "phase": item.phase,
+                                      "state": item.state} for item in self.manager.all()
+                                     if item is not aircraft])
+                if not handoff.get("accepted"):
+                    logging.getLogger(__name__).error("Departure handoff rejected for %s: %s",
+                                                      aircraft.callsign, handoff.get("reason"))
+                    continue
+            elif current_owner != "DEPARTURE":
+                # This is an active Tower departure; repair a stale registry
+                # owner so the inspector, controller registry, and radio agree.
+                atc_orchestrator.release(aircraft)
+                atc_orchestrator.ensure_owner(aircraft, "DEPARTURE")
+                logging.getLogger(__name__).warning(
+                    "Reconciled stale ATC owner during departure handoff for %s",
+                    aircraft.callsign,
+                )
+            aircraft.controller = "Departure"
+            aircraft.atc_owner = "DEPARTURE"
+            from app.simulation.atc_communication import atc_communication
+            aircraft.communication_frequency = "DEPARTURE"
+            if not getattr(aircraft, "tower_departure_handoff_transmitted", False):
+                atc_communication.record_handoff(aircraft, "TOWER", "DEPARTURE")
+                aircraft.tower_departure_handoff_transmitted = True
+            aircraft.tower_departure_handoff_completed = True
+            self._cancel_tower_departure_handoff(aircraft)
+
+    def _tower_taxi_route(self, aircraft, destination):
+        if self.taxi_graph is None:
+            return []
+        from app.airport.routing.astar import AStar
+        start = self._nearest_taxi_node(aircraft.lat, aircraft.lon)
+        if destination == "H10":
+            goal = self.taxi_holding_points.get("H10")
+        else:
+            goal = 910 if 910 in self.taxi_graph.nodes else None
+            if goal is None:
+                return []
+        if start is None or goal is None:
+            return []
+        route = AStar(self.taxi_graph).search(start, goal)
+        if len(route) < 2:
+            return []
+        endpoint = self.taxi_graph.nodes.get(route[-1])
+        if endpoint is None or (destination != "H10" and route[-1] != 910):
+            return []
+        return route
+
+    def _nearest_taxi_node(self, lat, lon):
+        if self.taxi_graph is None or not self.taxi_graph.nodes:
+            return None
+        return min(self.taxi_graph.nodes.values(), key=lambda node: self._distance_nm_between(
+            {"lat": lat, "lon": lon}, {"lat": node.latitude, "lon": node.longitude})).id
 
     def _command_vertical_rate_to_fix(self, aircraft, fix, *, fit_climb_speed=False):
         remaining_nm = self._distance_nm_between(
@@ -3918,11 +4972,63 @@ class SimulationEngine:
         if sid_fix == "SAKUN" and aircraft.assigned_node != sid_fix:
             return
         candidate = self._departure_airway_sequence(sid, airway) if airway else None
+        has_sid_route = bool(getattr(aircraft, "route", None))
+        if candidate and has_sid_route:
+            sid_names = [point["name"] for point in sid.get("waypoints", [])]
+            existing = list(aircraft.route)
+            if existing[:len(sid_names)] == sid_names:
+                tail = existing[len(sid_names):]
+                candidate_names = [point["name"] for point in candidate]
+                if tail:
+                    if (tail[0] != candidate_names[0]
+                            or tail != candidate_names[1:1 + len(tail)]):
+                        candidate = None
+                    else:
+                        candidate = candidate[:len(tail) + 1]
+        if getattr(aircraft, "assigned_airway_id", None) and airway is None:
+            self._record_departure_diagnostic(
+                "invalid_assigned_airway", callsign=aircraft.callsign,
+                route_id=getattr(aircraft, "departure_route_id", None),
+                airway=airway_id,
+            )
+            return
+        if (airway is not None and getattr(aircraft, "route", None)
+                and len(aircraft.route) > len(sid.get("waypoints", []))
+                and candidate is None):
+            tail = aircraft.route[len(sid.get("waypoints", [])):]
+            reason = ("disconnected_airway_entry" if tail and
+                      str(tail[0]).upper() != sid_fix else "invalid_airway_sequence")
+            self._record_departure_diagnostic(
+                reason, callsign=aircraft.callsign,
+                route_id=getattr(aircraft, "departure_route_id", None),
+                airway=airway_id, sid_exit=sid_fix,
+            )
+            return
+        if (airway is None and getattr(aircraft, "route", None)
+                and len(aircraft.route) > len(sid.get("waypoints", []))):
+            self._record_departure_diagnostic(
+                "disconnected_airway_entry", callsign=aircraft.callsign,
+                route_id=getattr(aircraft, "departure_route_id", None),
+                airway=airway_id, sid_exit=sid_fix,
+            )
+            return
         if candidate and len(candidate) >= 2:
-            aircraft.route = [point["name"] for point in candidate]
-            aircraft.route_index = 0
-            aircraft.assigned_node = candidate[0]["name"]
-            aircraft.target_node = candidate[1]["name"]
+            names = [point["name"] for point in candidate]
+            existing_names = list(getattr(aircraft, "route", []))
+            sid_names = [point["name"] for point in sid.get("waypoints", [])]
+            assigned_tail = existing_names[len(sid_names):]
+            if assigned_tail:
+                names = [names[0], *assigned_tail]
+            if has_sid_route:
+                aircraft.route = (aircraft.route[:len(sid.get("waypoints", []))]
+                                  + names[1:])
+                aircraft.route_index = len(sid.get("waypoints", [])) - 1
+            else:
+                aircraft.route = names
+                aircraft.route_index = 0
+            aircraft.assigned_node = names[0]
+            aircraft.target_node = names[1]
+            aircraft.clearance.direct_node = names[1]
             aircraft.departure_airway_id = airway["airway"]
             aircraft.departure_airway_endpoint = candidate[-1]["name"]
             aircraft.departure_airway_complete = False
@@ -4010,7 +5116,12 @@ class SimulationEngine:
         if not options:
             return None
         difference, sequence = min(options, key=lambda option: option[0])
-        return sequence if difference <= self.MAX_DEPARTURE_AIRWAY_TURN_DEG else None
+        if difference > self.MAX_DEPARTURE_AIRWAY_TURN_DEG:
+            return None
+        # The airway's published order defines its direction. The graph is
+        # undirected for unrelated navigation, so validate this ordered leg
+        # sequence explicitly rather than traversing the graph.
+        return sequence
 
     def _finish_departure_airway(self, aircraft):
         """Remove a departure only after its assigned airway endpoint is reached."""
@@ -4046,10 +5157,21 @@ class SimulationEngine:
         })
         del self.departure_diagnostics[50:]
 
-    def _departure_route_for(self, destination):
+    def _departure_route_for(self, destination, flight_plan=None, assigned_route=None):
         routes = list(self.departure_routes.values())
         if not routes:
             return None
+        flight_plan = flight_plan if isinstance(flight_plan, dict) else {}
+        assigned_route = assigned_route if isinstance(assigned_route, dict) else {}
+        route_id = (assigned_route.get("sid_id") or assigned_route.get("route_id")
+                    or flight_plan.get("sid_id") or flight_plan.get("route_id"))
+        if route_id is not None:
+            route = self.departure_routes.get(str(route_id))
+            if (not isinstance(route, dict) or not route.get("waypoints")
+                    or str(route.get("runway", getattr(self.runway, "ident", ""))).upper()
+                    != str(getattr(self.runway, "ident", "27")).upper()):
+                return None
+            return route
         destination = str(destination or "").upper()
         mapped_route_id = getattr(self, "departure_destination_map", {}).get(destination)
         if mapped_route_id:
@@ -4163,16 +5285,35 @@ class SimulationEngine:
         self.spawn_due_arrivals(dt)
 
         self.process_due_departures()
+        self._process_test_departure_generation(dt)
         self._process_departure_queue(dt)
         self._process_cruise_spawns(dt)
 
         traffic = self.manager.all()
+        runway_manager = getattr(self, "runway_manager", None)
+        reserved_owner = getattr(runway_manager, "owner", None)
+        if (runway_manager is not None and runway_manager.state == "ARRIVAL_RESERVED" and reserved_owner
+                and not any(item.callsign == reserved_owner
+                            and (getattr(item, "phase", "") == "FINAL"
+                                 or getattr(item, "approach_complete", False))
+                            for item in traffic)):
+            runway_manager.release(reserved_owner, self.runway.ident)
         for aircraft in traffic:
             if (getattr(aircraft, "phase", "") == "FINAL"
                     or getattr(aircraft, "approach_complete", False)):
                 if self.runway_manager.owner == aircraft.callsign:
-                    continue
+                    if self.runway_manager.state == "ARRIVAL_OCCUPIED":
+                        continue
+                    from app.simulation.tower_runway_prediction import arrival_reservation_required
+                    if arrival_reservation_required(self, aircraft):
+                        continue
+                    self.runway_manager.release(aircraft.callsign, self.runway.ident)
                 current_owner = self.runway_manager.owner
+                # Keep a prediction-based reservation only when it protects a
+                # queued departure or the arrival has reached APP03.
+                from app.simulation.tower_runway_prediction import arrival_reservation_required
+                if not arrival_reservation_required(self, aircraft):
+                    continue
                 if current_owner and self.runway_manager.owner_type == "DEPARTURE":
                     entry = self.departure_queue.first()
                     if entry and entry["callsign"] == current_owner and entry["state"] == "TAKEOFF_AUTHORIZED":
@@ -4202,9 +5343,47 @@ class SimulationEngine:
                     self._advance_cruise_aircraft(aircraft, dt)
                     continue
 
+                if getattr(aircraft, "phase", "") == "GROUND" and getattr(aircraft, "state", "") == "TAXI":
+                    if getattr(aircraft, "target_node", None):
+                        target = self.graph.nodes.get(str(aircraft.target_node))
+                        if target:
+                            distance = self._distance_nm_between(
+                                {"lat": aircraft.lat, "lon": aircraft.lon}, target)
+                            if distance <= 0.015:
+                                aircraft.lat, aircraft.lon = float(target["lat"]), float(target["lon"])
+                                aircraft.assigned_node = aircraft.target_node
+                                aircraft.target_node = None
+                                aircraft.taxi_index = int(getattr(aircraft, "taxi_index", 0)) + 1
+                                route = list(getattr(aircraft, "taxi_route", []) or [])
+                                if aircraft.taxi_index < len(route):
+                                    aircraft.target_node = route[aircraft.taxi_index]
+                                else:
+                                    aircraft.assign_speed(0)
+                                    aircraft.state = "HOLDING_AT_H10"
+                                    aircraft.departure_queue_state = "HOLDING_AT_H10"
+                                    entry = self.departure_queue.first()
+                                    if entry and entry.get("aircraft") is aircraft:
+                                        entry["state"] = "HOLDING_AT_H10"
+                            else:
+                                aircraft.assign_heading(self.guidance.navigator.heading_to_node(
+                                    aircraft, str(aircraft.target_node)))
+                                aircraft.assign_speed(8)
+                    else:
+                        aircraft.assign_speed(0)
+                    continue
+
                 if aircraft.phase == "DEPARTURE":
                     departure_queue_state = getattr(aircraft, "departure_queue_state", None)
-                    if departure_queue_state in {"HOLDING_AT_H10", "TAKEOFF_AUTHORIZED", "QUEUED"}:
+                    if departure_queue_state in {"TAXI_TO_HOLD", "HOLDING_AT_H10",
+                                                  "LINE_UP_AUTHORIZED", "AWAITING_TAKEOFF_CLEARANCE",
+                                                  "TAKEOFF_AUTHORIZED", "QUEUED"}:
+                        continue
+                    if departure_queue_state == "TAKEOFF_ROLL":
+                        if self.runway_manager.owner != aircraft.callsign:
+                            self._cancel_tower_departure_handoff(aircraft)
+                            aircraft.assign_speed(0)
+                            continue
+                        self.guidance.update(aircraft, dt)
                         continue
                     self.guidance.update(aircraft, dt)
                     if (aircraft.phase != "DEPARTURE" or aircraft.state == "HOLDING"
@@ -4227,7 +5406,6 @@ class SimulationEngine:
                     self._validate_departure_fix_constraints(aircraft)
                     if getattr(aircraft, "on_ground", False):
                         if aircraft.speed_kts >= 140.0:
-                            aircraft.on_ground = False
                             aircraft.state = "CLIMB"
                             self._complete_departure_takeoff(aircraft)
                         else:
@@ -4332,6 +5510,10 @@ class SimulationEngine:
                                 aircraft.assign_speed(min(aircraft.target_speed_kts, cap))
                     continue
 
+                if getattr(aircraft, "state", "") == "RUNWAY_EXIT":
+                    self._advance_arrival_runway_vacate(aircraft, dt)
+                    continue
+
                 self.arrival_ai.update(aircraft)
                 if getattr(aircraft, "_crossing_leg", None):
                     self.arrival_ai.release_crossing(
@@ -4357,23 +5539,16 @@ class SimulationEngine:
                                 )
                                 aircraft._runway_wait_logged = True
                             continue
-                    self.aircraft_db.upsert(
-                        callsign=aircraft.callsign,
-                        aircraft_type=aircraft.aircraft_type,
-                        runway_exit="27",
-                        taxiway="23ft"
-                    )
-                    self.scheduler.aircraft_landed(aircraft.callsign)
-                    print(f"FINAL APPROACH COMPLETE: {aircraft.callsign} -> RWY 27 / 23ft")
-                    print(f"TRAFFIC STORED AT AIRPORT: {aircraft.callsign}")
-                    self.manager.remove(aircraft)
-                    self.runway_manager.release(aircraft.callsign, self.runway.ident)
-                    print(f"AIRCRAFT REMOVED FROM SIM: {aircraft.callsign}")
+                    if self.runway_manager.owner == aircraft.callsign:
+                        if self._advance_arrival_runway_vacate(aircraft, dt):
+                            if aircraft not in self.manager.all():
+                                continue
+                            if getattr(aircraft, "tower_arrival_at_threshold", False):
+                                aircraft.phase = "APPROACH_COMPLETE"
+                                aircraft.state = "RUNWAY_EXIT"
+                                continue
+                        continue
                     continue
-
-                    self.landing_ai.update(aircraft)
-                    for arrival_aircraft in traffic:
-                        self.guidance.apply_route_constraints(arrival_aircraft)
 
             except Exception as error:
                 print(f"AIRCRAFT UPDATE ERROR {aircraft.callsign}: {error}")
@@ -4382,9 +5557,14 @@ class SimulationEngine:
         # after this tick's decisions and clearance changes have been applied.
         for aircraft in list(self.manager.all()):
             try:
+                if getattr(aircraft, "_tower_position_integrated", False):
+                    aircraft._tower_position_integrated = False
+                    continue
                 move_aircraft(aircraft, dt)
             except Exception as error:
                 print(f"AIRCRAFT MOVEMENT ERROR {aircraft.callsign}: {error}")
+
+        self._advance_tower_departure_handoffs(traffic, dt)
 
         self._prune_approach_reservations()
 

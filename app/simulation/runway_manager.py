@@ -15,8 +15,17 @@ class RunwayManager:
                 return False
             self.owner = str(callsign)
             self.owner_type = str(owner_type).upper()
-            self.state = ("TAKEOFF_AUTHORIZED" if authorized
-                          else f"{self.owner_type}_OCCUPIED")
+            self.state = ("TAKEOFF_AUTHORIZED" if authorized else
+                          "ARRIVAL_RESERVED" if self.owner_type == "ARRIVAL" else
+                          f"{self.owner_type}_OCCUPIED")
+            return True
+
+    def mark_arrival_occupied(self, callsign):
+        """Promote an arrival reservation after it physically enters runway 27."""
+        with self._lock:
+            if self.owner != str(callsign) or self.owner_type != "ARRIVAL":
+                return False
+            self.state = "ARRIVAL_OCCUPIED"
             return True
 
     def authorize(self, callsign):

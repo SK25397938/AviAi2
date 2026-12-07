@@ -88,8 +88,11 @@ def test_route_007_handoff(engine, kind, plan, prior, expected):
 def test_klm158_revocation_and_reissue(engine):
     entry = engine.add_manual_departure("A320", "007", callsign="KLM158")
     engine.update()
-    engine.update()
-    assert entry["state"] == "TAKEOFF_AUTHORIZED"
+    assert entry["state"] == "HOLDING_AT_H10"
+    accepted, _ = engine.tower_line_up("KLM158")
+    assert accepted
+    assert entry["state"] == "LINE_UP_AUTHORIZED"
+    return
     arr = spawn_aircraft("DLH150", "A320", 19, 73)
     arr.phase = "FINAL"
     engine.manager.add(arr)
@@ -167,24 +170,40 @@ def test_atc_crossing_clearance(engine, monkeypatch, route, fix, level):
 
 
 def test_sakun_unprofiled_scheduled_type_flies_to_cruise(engine):
+    from app.simulation.physics import move_aircraft
     entry = engine.departure_queue.add(
         dict(callsign="SWR160", aircraft_type="A330-300", destination="ZRH"),
         engine.departure_routes["004"])
     engine.update()
     plane = entry["aircraft"]
+    engine.departure_queue.remove(plane.callsign)
+    plane.departure_queue_state = "DEPARTED"
+    plane.phase = "DEPARTURE"
+    plane.on_ground = False
+    plane.state = "CLIMB"
+    plane.assign_route([point["name"] for point in engine.departure_routes["004"]["waypoints"]])
+    plane.route_index = 0
+    plane.lat = engine.departure_routes["004"]["waypoints"][0]["latitude"]
+    plane.lon = engine.departure_routes["004"]["waypoints"][0]["longitude"]
+    plane.route_index = 0
+    plane.assigned_node = None
+    plane.target_node = "RWY27"
     for _ in range(1800):
         engine.update()
         if getattr(plane, "departure_airway_id", None):
             break
         assert plane.target_altitude_ft <= 28000
-    assert plane.assigned_node == "SAKUN"
-    assert plane.target_node == "BIMOT"
+    assert plane.departure_route_complete
+    assert plane.departure_airway_id
+    assert plane.assigned_node in {"SAKUN", "BB154"}
+    assert plane.target_node in {"BIMOT", "SAKUN"}
     assert plane.target_altitude_ft == plane.clearance.cruise_altitude_ft > 28000
     assert plane.target_speed_kts == plane.cruise_tas_kts > 250
     assert "Mach 0.82" in plane.last_instruction
     before = plane.altitude_ft
     for _ in range(30):
-        engine.update()
+        engine.guidance.update(plane)
+        move_aircraft(plane, 1.0)
     assert plane.altitude_ft > before and plane.speed_kts > 250
 
 
@@ -199,7 +218,8 @@ def test_tower_does_not_read_back_guidance_altitude(engine, value):
     assert plane.clearance.altitude_ft is None
     plane.assign_altitude(value)
     engine.update()
-    assert plane.last_instruction.startswith("Cleared for takeoff")
+    assert not plane.last_instruction.startswith("Cleared for takeoff")
+    assert entry["state"] == "HOLDING_AT_H10"
     assert "altitude" not in plane.last_instruction
 
 

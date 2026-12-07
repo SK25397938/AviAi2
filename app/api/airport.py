@@ -195,3 +195,14 @@ def airport_graph(icao: str):
             "aliases": semantics.aliases()
         }
     }
+
+
+@router.get("/tower/{icao}/operational-graph")
+def tower_operational_graph(icao: str):
+    """Return a Tower-only connector overlay, separate from the airport graph."""
+    if icao.upper() != "VABB":
+        return {"nodes": [], "edges": [], "runway_references": []}
+    from app.simulation.tower_graph import build_tower_graph
+    root = Path(__file__).resolve().parents[2]
+    return build_tower_graph(root / "data" / "airports" / "VABB.json",
+                             root / "data" / "semantics" / "VABB.json")

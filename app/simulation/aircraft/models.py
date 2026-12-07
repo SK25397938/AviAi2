@@ -6,6 +6,7 @@ from typing import Optional
 class SimulatedAircraft:
     id: str
     callsign: str
+    registration: Optional[str] = None
     flight_number: str
     airline: str
     aircraft_type: str

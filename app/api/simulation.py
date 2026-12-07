@@ -2,6 +2,7 @@ import logging
 import json
 from functools import lru_cache
 from pathlib import Path
+from typing import Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from app.simulation.clock import simulation_clock
@@ -10,6 +11,8 @@ from app.simulation.async_runner import SimulationRunner
 from app.simulation.airport.loader import AirportLoader
 from app.navigation.loader import load_mumbai_fir_airways
 from app.aircraft.aircraft_type import AIRCRAFT_PERFORMANCE
+from app.simulation.atc_operations import atc_operations
+from app.simulation.atc_communication import atc_communication
 from fastapi import WebSocket, WebSocketDisconnect
 import asyncio
 router = APIRouter()
@@ -212,6 +215,33 @@ class TestDepartureRequest(BaseModel):
     route_id: str
 
 
+class AtcStartRequest(BaseModel):
+    callsign: Optional[str] = None
+    mode: str
+    intent: Optional[str] = None
+
+
+class AtcReadbackRequest(BaseModel):
+    transaction_id: str
+    event_id: str
+    transcript: str
+
+
+class AtcCancelRequest(BaseModel):
+    transaction_id: str
+    reason: str = "Cancelled by operator"
+
+
+class AtcAcknowledgementRequest(BaseModel):
+    event_id: str
+    acknowledged: bool
+
+
+class TowerAircraftRequest(BaseModel):
+    callsign: str
+    destination: str = "H10"
+
+
 @router.post("/test-session")
 async def enter_test_session():
     try:
@@ -311,6 +341,97 @@ async def simulation_status():
 @router.get("/state")
 async def simulation_state():
     return await _world_state()
+
+
+@router.post("/tower/lineup")
+async def tower_lineup(request: TowerAircraftRequest):
+    accepted, reason = await simulation_runner.run(
+        simulation_world.engine.tower_line_up, request.callsign)
+    if not accepted:
+        raise HTTPException(status_code=409, detail=reason)
+    return await _world_state()
+
+
+@router.post("/tower/taxi")
+async def tower_taxi(request: TowerAircraftRequest):
+    accepted, reason = await simulation_runner.run(
+        simulation_world.engine.tower_taxi_clearance,
+        request.callsign, request.destination)
+    if not accepted:
+        raise HTTPException(status_code=409, detail=reason)
+    return await _world_state()
+
+
+@router.post("/tower/takeoff")
+async def tower_takeoff(request: TowerAircraftRequest):
+    accepted, reason = await simulation_runner.run(
+        simulation_world.engine.tower_takeoff_clearance, request.callsign)
+    if not accepted:
+        raise HTTPException(status_code=409, detail=reason)
+    return await _world_state()
+
+
+@router.post("/atc/transactions")
+async def start_atc_transaction(request: AtcStartRequest):
+    try:
+        def start():
+            return atc_operations.start(simulation_world.engine, request.callsign,
+                                        request.mode, request.intent)
+        return await simulation_runner.run(start)
+    except RuntimeError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@router.get("/atc/transactions/active")
+async def get_active_atc_transaction():
+    def poll():
+        transaction = atc_operations.poll(simulation_world.engine)
+        return {**atc_operations.snapshot(simulation_world.engine),
+                "active_transaction": transaction}
+    return await simulation_runner.run(poll)
+
+
+@router.post("/atc/transactions/readback")
+async def submit_atc_readback(request: AtcReadbackRequest):
+    try:
+        return await simulation_runner.run(
+            lambda: atc_operations.submit_readback(
+                simulation_world.engine, request.transaction_id,
+                request.event_id, request.transcript,
+            ),
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+
+
+@router.delete("/atc/transactions/active")
+async def cancel_atc_transaction(request: AtcCancelRequest):
+    try:
+        return await simulation_runner.run(
+            atc_operations.cancel, request.transaction_id, request.reason,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+
+
+@router.post("/atc/commands/{command_id}/acknowledgement")
+async def acknowledge_atc_command(command_id: str, request: AtcAcknowledgementRequest):
+    try:
+        return await simulation_runner.run(
+            atc_communication.acknowledge, command_id, request.acknowledged,
+            request.event_id, "OPERATOR",
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+
+
+@router.get("/atc/communication")
+async def atc_communication_state():
+    return await simulation_runner.run(
+        atc_communication.snapshot, simulation_world.engine,
+    )
 
 @router.get("/holding-patterns")
 async def holding_pattern_visualization():

@@ -11,6 +11,7 @@ class LandingAI:
         self.runway = runway
         self.graph = graph
         self.rollout_timers = {}
+        self.runway_clearance_validator = None
 
     def update(
         self,
@@ -137,6 +138,12 @@ class LandingAI:
 
         if self.rollout_timers[callsign] < self.ROLLOUT_TIME:
             return
+
+        if callable(self.runway_clearance_validator):
+            clear = self.runway_clearance_validator(aircraft)
+            if not clear:
+                aircraft.runway_vacated = False
+                return
 
         aircraft.runway_vacated = True
         aircraft.landing_complete = True

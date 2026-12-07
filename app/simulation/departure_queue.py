@@ -18,9 +18,16 @@ class DepartureQueue:
                 "entry_id": uuid4().hex,
                 "sequence": self._sequence,
                 "callsign": callsign,
+                "flight_number": aircraft_data.get("flight_number"),
+                "airline": aircraft_data.get("airline"),
                 "aircraft_type": aircraft_data["aircraft_type"],
                 "destination": aircraft_data.get("destination"),
                 "flight_plan_cruise_altitude_ft": aircraft_data.get("flight_plan_cruise_altitude_ft"),
+                # Carry the dispatcher-assigned route through staging.  A
+                # mutable route object is copied so one aircraft cannot
+                # change another aircraft's queued plan.
+                "flight_plan": dict(aircraft_data.get("flight_plan") or {}),
+                "assigned_route": dict(aircraft_data.get("assigned_route") or {}),
                 "route_id": str(route["route_id"]),
                 "route_name": route.get("name", str(route["route_id"])),
                 "source": source,

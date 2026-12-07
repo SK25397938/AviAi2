@@ -174,6 +174,8 @@ class GroqController:
 
     @staticmethod
     def _priority_and_trailing_callsigns(conflict):
+        if conflict.get("priority_callsign") and conflict.get("trailing_callsign"):
+            return str(conflict["priority_callsign"]), str(conflict["trailing_callsign"])
         timing = conflict.get("aircraft_timing", {})
         ordered = sorted(
             conflict["aircraft"],
@@ -214,9 +216,10 @@ class GroqController:
                 try:
                     options = {}
                     for aircraft in conflict.get("aircraft", []):
-                        aircraft_options = holding_manager.compatible_holding_options(
-                            aircraft, conflict["waypoint"]
-                        )
+                        aircraft_options = ([] if holding_manager.has_active_holding_route(aircraft)
+                                            else holding_manager.compatible_holding_options(
+                                                aircraft, conflict["waypoint"]
+                                            ))
                         enriched = []
                         for option in aircraft_options:
                             route = holding_manager._holding_route_by_id(option["holding_route_id"]) or {}
@@ -258,12 +261,17 @@ class GroqController:
 
     @staticmethod
     def _snapshot(conflict):
+        timing = conflict.get("aircraft_timing", {})
         return {str(ac.callsign): (tuple(getattr(ac, "route", []) or []),
                                     getattr(ac, "route_index", None),
                                     float(getattr(ac, "lat", 0)), float(getattr(ac, "lon", 0)),
                                     float(getattr(ac, "altitude_ft", 0)),
                                     getattr(ac, "target_node", None), getattr(ac, "phase", None),
-                                    bool(getattr(ac, "approach_clearance", False)))
+                                    bool(getattr(ac, "approach_clearance", False)),
+                                    bool(getattr(ac, "target_altitude_ft", None)),
+                                    float(getattr(ac, "target_speed_kts", 0) or 0),
+                                    float(getattr(ac, "vertical_speed_fpm", 0) or 0),
+                                    bool(timing.get(str(ac.callsign), {}).get("active_hold", False)))
                 for ac in conflict.get("aircraft", [])}
 
     @staticmethod
@@ -375,10 +383,12 @@ class GroqController:
             moved_nm = (((after[2] - before[2]) * 60.0) ** 2
                         + ((after[3] - before[3]) * 60.0 * math.cos(
                             math.radians(mean_lat))) ** 2) ** 0.5
-            if before[:2] != after[:2] or before[5:] != after[5:] or moved_nm > 2.0:
+            if before[:2] != after[:2] or before[5:11] != after[5:11] or moved_nm > 2.0:
                 return False
-            if abs(before[4] - after[4]) > 1000 or (check_active and holding_manager.has_active_holding_route(
-                    next(ac for ac in conflict["aircraft"] if str(ac.callsign) == callsign))):
+            aircraft = next(ac for ac in conflict["aircraft"] if str(ac.callsign) == callsign)
+            if (abs(before[4] - after[4]) > 1000
+                    or (check_active and not before[11] and holding_manager.has_active_holding_route(aircraft))
+                    or (before[11] and not holding_manager.has_active_holding_route(aircraft))):
                 return False
         return True
 

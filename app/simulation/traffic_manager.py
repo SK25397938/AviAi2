@@ -190,6 +190,7 @@ class TrafficManager:
                 "callsign": callsign,
                 "aircraft_type": aircraft_type,
                 "airline": airline,
+                "flight_number": callsign[len(code):],
                 "origin": origin,
                 "destination": "VABB",
                 "side": "WEST"
